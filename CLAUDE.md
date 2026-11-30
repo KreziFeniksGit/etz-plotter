@@ -43,6 +43,8 @@ For new features, design choices and bought parts (not for small fixes, where th
 - On Windows the Bash tool is Git Bash: heredocs and `sed -i` mangle CRLF files and non-ASCII (Cyrillic) text. Edit
   files with the Edit / Write tools, not shell tricks.
 - When Egor corrects the same thing twice, add a one-line rule here or in the right `.claude/rules/` file.
+- After a session with corrections, or when Egor asks, run the `self-improver` agent (`.claude/agents/`); show Egor its
+  proposals and apply only the ones he accepts, then record the answer in `vault/Improvement Log.md`.
 
 ## Repository map
 | Path | What |
@@ -51,7 +53,7 @@ For new features, design choices and bought parts (not for small fixes, where th
 | `frame/` | `frame.py` (base, axes, carriage, post, boom, panel, trays, electronics), `chains.py`, `cables.py`, `fasteners.py` (`bom()`) |
 | `assembly.py` | `world(PYC, PXB, h, wrist_deg, ...)` places everything; all whole-device checks -> `out/assembly_review.json` |
 | `export_gui.py` | Coloured, grouped STEP + FCStd and `out/printed/*.step` (needs the FreeCAD GUI) |
-| `tools/` | `stability.py`, `fea.py` (see `docs/stiffness_review.md`), `render_pose.py`, `assembly_sim.py`, `anim_export.py`, `plywood_dxf.py` |
+| `tools/` | `stability.py`, `fea.py` (see `docs/stiffness_review.md`), `render_pose.py`, `assembly_sim.py`, `anim_export.py`, `plywood_dxf.py`, `transcript_digest.py` (Egor's messages from past sessions, for `self-improver`) |
 | `camera_stand/` | Printed test stand for the webcam board (no plotter needed); program `laptop/cam_stand.py` |
 | `wrist_stand/` | Printed test stand that holds the real wrist module at its real height (servo, magnet, wrist stepper tests without rails) |
 | `tolerance/` | 11 tolerance test coupons; `tolerance/README.md` = how to test |

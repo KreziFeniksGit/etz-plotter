@@ -5,6 +5,7 @@ updated: 2026-11-06
 # Lessons Index
 
 Mistakes and surprises, each turned into a rule. Read the ones for your area before starting.
+The `self-improver` agent hunts for new ones in past sessions: [[Improvement Log]].
 
 **Process / Claude**
 - [[Commit and push right away - sessions die]]
@@ -15,6 +16,9 @@ Mistakes and surprises, each turned into a rule. Read the ones for your area bef
 - [[Egor changes parts often - confirm before investing]]
 - [[Never guess a bought-part dimension - mark VERIFY]]
 - [[Check coordinates against the official document]]
+- [[Files in a worktree are invisible to Egor]]
+- [[Do not hold a push over git words]]
+- [[Ask what is already built before changing it]]
 
 **CAD**
 - [[FreeCAD 1.1 failed fillet damages the shape]]
