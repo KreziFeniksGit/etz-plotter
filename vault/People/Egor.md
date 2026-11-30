@@ -15,4 +15,4 @@ Grade 11, VsOSh informatics, robotics profile; regional stage 23-25 Jan 2027, th
 - Wants to see everything measured: [[Measure everything]].
 - Wants firmware without outside libraries: [[No outside firmware libraries]].
 - Prefers targeted checks after a local change, the full run before delivery: [[CAD Pipeline]].
-- Chooses the camera himself: [[Camera (not chosen)]].
+- Chooses the camera himself: [[DF-1901A camera]] (chosen; where it sits is still open).

@@ -63,7 +63,15 @@ The whole device is modelled in FreeCAD (Python scripts), checked and exported:
 1. Tolerance coupons: done and in the model (A, B, C, D2, E1, F2, F3 on 16 Oct; A2 on 21 Oct; `wrist/wrist_module.py` section 1). Still listed as not tested in `tolerance/README.md`: D1 (684ZZ press seat), F1 (servo), G (panel holes), E2 (pancake boss). Egor, 24 Nov: skip them and print the wrist parts with the model values (risk: a tight bearing seat, servo window or pilot means a reprint of that part).
 2. Calipers on the parts marked VERIFY: 17HS4023S (body 23, shaft 20..24 - the hub takes up to 23, thread depth 4.5, connector side), V-slot section and Soberizavod bracket hole position, MG996R (sizes came from a third-party model: tab holes 48.4, tab-to-cover 7.7, spline offset 9.6, horn seat depth), horn hole thread, magnet thread depth, chain link pitch and end link, corner bracket hole position, MGN12 rail hole pitch/counterbore, NEMA11 thread depth.
 3. Egor checks which parts the school has (parts checklist artifact); BOM may change.
-4. Camera: DF-1901A chosen and modelled (v2.16); VERIFY sizes in item 2.
+4. **Open (30 Nov): camera placement.** DF-1901A chosen and modelled on the wrist shelf (v2.16). No datasheet exists
+   (searched 30 Nov): HFOV ~72 deg is an estimate, measure it on the camera stand (lens at a known height over a ruler).
+   Unsolved: wrist (now) or a short mast on the boom's +x end (a fixed stand over the field is not allowed: parked, nothing
+   may be over the field). Wrist: close view ~94 x 53 mm (~20 px/mm), checks every pick and the wrist angle, no parallax,
+   already checked; but ~16 photos to scan the field (run time is the score) - cut by photographing the 3 marks first and
+   only where checkers can be. Boom mast (~260-300 mm above the field): whole field in 1 photo (~6.5 px/mm); risks: stack
+   parallax up to ~10 mm (correct with the TOF height), the wrist shelf may hide the left edge, wait for the boom to settle,
+   parked footprint not checked. Decide after the HFOV measurement and the first real scan; the full ETZ tasks (is the
+   checker's angle or picture read?) also decide it. Vault: `vault/Components/DF-1901A camera.md`.
 5. Organisers: is a self-designed PCB with plug-in TMC2209 allowed; V pin of connectors A and B.
 6. PCB v1.0 routed (`pcb/`): before ordering, Egor sends photos of the ESP32 board, TMC2209, Mini560 Pro, BSS138 module, motor plugs; fix pinouts, re-route, order from JLCPCB.
 7. Not modelled: magnet leads (loose coil, they turn with the wrist). VERIFY which side the 17HS4023S connector is on (modelled on +x) and where the servo lead leaves its case.
