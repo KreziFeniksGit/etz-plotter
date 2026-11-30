@@ -25,6 +25,12 @@ note. Rules for notes: `vault/How to use this vault.md`.
 - Commit with a clear message and push right after every finished change whose checks are clean, without asking.
   Why: a session can die mid-way (on 16 Oct a finished MG996R revert sat uncommitted for days) and his other devices
   pull from GitHub. A stop hook reminds you when tracked changes are left uncommitted or unpushed.
+- Push finished work to `main` without asking; no pull request unless Egor asks; push commits from his other sessions
+  too. Ask him in plain words, never in git ids or terms ("T1", "PR"): he held work back twice not knowing them.
+- In a worktree: after pushing `main`, run `git pull` in `C:\Users\Egor\Desktop\etz-plotter` (his real folder) and say
+  so. He only sees that folder (24 Nov: work sat in an old session's folder).
+- Before changing a printed part or a board, check `docs/print_log.md` and the pcb rule: if it is already built, say so
+  and prefer a fix that leaves it (23 Oct: a fix to the built driver board had to be reverted).
 - Say plainly what is a placeholder, not modelled, only compiled, or only tested on the twin.
 
 ## How to work (Egor's request, 27 Oct)
@@ -41,7 +47,8 @@ For new features, design choices and bought parts (not for small fixes, where th
 - After a commit, confirm it landed: `git status` clean and `git log -1 --stat` shows the files. A failed command in
   a `&&` chain silently skips the rest (on 29 Oct three doc edits were lost that way).
 - On Windows the Bash tool is Git Bash: heredocs and `sed -i` mangle CRLF files and non-ASCII (Cyrillic) text. Edit
-  files with the Edit / Write tools, not shell tricks.
+  files with the Edit / Write tools, not shell tricks. A PreToolUse hook (`.claude/hooks/no_shell_edits.sh`) blocks
+  `sed -i`, cat/tee heredocs into files and Python from a heredoc.
 - When Egor corrects the same thing twice, add a one-line rule here or in the right `.claude/rules/` file.
 - After a session with corrections, or when Egor asks, run the `self-improver` agent (`.claude/agents/`); show Egor its
   proposals and apply only the ones he accepts, then record the answer in `vault/Improvement Log.md`.
