@@ -14,7 +14,12 @@ Before anything: practise the whole run on the digital twin (`python laptop/run.
 ## 1. First power-on
 1. Motors unplugged, battery on, stop button released. Dashboard -> Connect -> **Self-test**.
    Pass: drive power on, battery >= 14.8 V, all 3 drivers answer, "settings arrived", "sees STEP and DIR", "counts our steps".
-2. Plug the motors (power off while plugging!). Self-test again.
+2. Plug the motors (power off while plugging!). Self-test again. Which plug is which axis: `pcb/axes_map.png`.
+3. Motors loose on the desk (or the belts off): `status` (each driver OK, its current), then `test` (each motor one
+   turn forward and back, X, then Y, then wrist) and `r x 0.25`, `r y 0.25`, `r w 0.25`. Pass: smooth turn, no
+   buzzing, the right motor moves. Buzzes / shakes in place = coil pairs mixed in that cable.
+   On a bench supply below 14 V instead of the battery: `set batlow 0`, `set batstop 0` first (else the battery guard
+   refuses moves), and set them back to 14.8 / 14.0 for the battery.
 
 ## 2. Directions
 - `r x 0.1`, `r y 0.1`: the carriage must move towards larger machine x / y (away from the home switch side).
@@ -45,6 +50,8 @@ Before anything: practise the whole run on the digital twin (`python laptop/run.
 ## 6. Servo lift
 0. Before the boards: the servo alone with `bench/servo_test` (type an angle, see its README for wiring). Does it
    follow 0 / 90 / 180? Does it buzz at the ends (then narrow `cal`)? Note the pulses.
+   **Done 2 Dec (Egor): servo works; 0 deg (500 us) = arm far up**, so a lower pulse lifts ([`servo_sign`] likely -1).
+   The grab heights he calibrates himself.
 1. `servo 1500`: arms level? Measure the magnet face height above the table: should be about 22.5 mm.
 2. Find the pulse for face height 5 mm (touching a single checker: 5 mm) and for 40 mm: `servo 1300`, `servo 1700`...
    With us5, us40: [`servo_us_per_deg`] = |us40 - us5| / 25.2, [`servo_sign`] = +1 if us40 > us5 else -1,
