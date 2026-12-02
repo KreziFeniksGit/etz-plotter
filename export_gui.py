@@ -65,6 +65,9 @@ try:
             ax, deg = A.print_orient(k)
             p = dfm.orient(s, ax, deg)
             p.exportStep(os.path.join(pdir, fn + '.step'))
+    import chains as C
+    for k, (s, q) in C.printed_chain_parts().items():     # v2.21 printed cable chain (quantities in docs/print_log.md)
+        dfm.orient(s, App.Vector(1, 0, 0), 0).exportStep(os.path.join(pdir, '%s_x%d.step' % (k, q)))
     wparts, _ = W.build_all()
     for k, s in wparts.items():
         fn, (ax, deg), how, qty = W.PRINTED[k]

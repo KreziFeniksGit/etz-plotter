@@ -95,6 +95,11 @@ Connector pins on the panel (2.54 mm female headers on a small strip board, Egor
 | `cable_panel_to_board` | panel -> under the beam at y 60 -> board: drive bus 2 (AWG18), magnet 5 V via stop block 2 (2), green LED from the bus (in the panel), red LED 2, start 2, stop sense via drive bus, connectors A 3, B 3, C 4 | about 18 | AWG18 for power, AWG26 for signals |
 | `cable_y_home` | Y home switch -> board | 2 | AWG26 |
 
+Printed chains (v2.21): the cable space inside a link is 12.8 x 10 mm and the links are closed, so the cables are
+threaded through before the ends are fixed. A plug wider than about 10 mm (USB-A, XT60) does not pass: thread the bare
+end first and crimp / solder its connector after, or keep the plug end outside the chain. Do not fill the space more
+than about 60 % so the cables slide when the chain bends.
+
 Inside the wrist module (drawn, rebuilt for every lift pose):
 
 | Harness | From -> to | Ties |

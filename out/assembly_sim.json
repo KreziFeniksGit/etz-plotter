@@ -289,7 +289,7 @@
       "straight 2.5 hex driver",
       "L hex key 2.5"
      ],
-     "spanner_hits": "{'f_ymotor_bolt0_nut', 'f_ymotor_bolt1_nut'}",
+     "spanner_hits": "{'f_ymotor_bolt1_nut', 'f_ymotor_bolt0_nut'}",
      "nut": {
       "path_free": true,
       "socket": true,
@@ -302,7 +302,7 @@
       "straight 2.5 hex driver",
       "L hex key 2.5"
      ],
-     "spanner_hits": "{'f_ymotor_bolt0_nut', 'f_ymotor_bolt1_nut', 'f_ymotor_bolt2_nut'}",
+     "spanner_hits": "{'f_ymotor_bolt2_nut', 'f_ymotor_bolt1_nut', 'f_ymotor_bolt0_nut'}",
      "nut": {
       "path_free": true,
       "socket": true,
@@ -438,7 +438,7 @@
       "straight 2.5 hex driver",
       "L hex key 2.5"
      ],
-     "spanner_hits": "{'f_yidler_bolt0_nut', 'f_beam0_head'}",
+     "spanner_hits": "{'f_beam0_head', 'f_yidler_bolt0_nut'}",
      "nut": {
       "path_free": true,
       "socket": true,
@@ -525,7 +525,7 @@
       "straight 2 hex driver",
       "L hex key 2"
      ],
-     "spanner_hits": "{'y_idler_bracket', 'y_block_mgn12h'}",
+     "spanner_hits": "{'y_block_mgn12h', 'y_idler_bracket'}",
      "nut": {
       "path_free": true,
       "socket": true,
@@ -538,7 +538,7 @@
       "straight 2 hex driver",
       "L hex key 2"
      ],
-     "spanner_hits": "{'y_idler_bracket', 'f_ychain0_nut', 'y_block_mgn12h'}",
+     "spanner_hits": "{'y_block_mgn12h', 'y_idler_bracket', 'f_ychain0_nut'}",
      "nut": {
       "path_free": true,
       "socket": true,
@@ -1260,7 +1260,7 @@
       "straight 3 hex driver",
       "L hex key 3"
      ],
-     "spanner_hits": "{'wm_wrist_carriage', 'post_foot', 'plywood_base', 'y_carriage'}",
+     "spanner_hits": "{'plywood_base', 'y_carriage', 'wm_wrist_carriage', 'post_foot'}",
      "nut": {
       "path_free": true,
       "socket": true,
@@ -1574,7 +1574,7 @@
      "tool": [
       "L hex key 2"
      ],
-     "spanner_hits": "{'f_bcam_board0_nut', 'f_bcam_board1_nut'}",
+     "spanner_hits": "{'f_bcam_board1_nut', 'f_bcam_board0_nut'}",
      "nut": {
       "path_free": true,
       "socket": true,
@@ -1641,7 +1641,7 @@
       "straight 2 hex driver",
       "L hex key 2"
      ],
-     "spanner_hits": "{'f_beam3_head', 'f_guide2_nut', 'f_ymotor_bolt2_nut'}",
+     "spanner_hits": "{'f_ymotor_bolt2_nut', 'f_guide2_nut', 'f_beam3_head'}",
      "nut": {
       "path_free": true,
       "socket": true,

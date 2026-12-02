@@ -90,8 +90,8 @@ def world(PYC=F.PYC0, PXB=F.PXB0, h=W.H_MAX, wrist_deg=0.0, field=True, cables=T
         out['wm_' + k] = (s2, 'wm_' + W.GROUP[k], kind, col)
     xc, _ = C.x_chain(PYC, PXB)
     yc, _ = C.y_chain(PYC)
-    out['cable_chain_x'] = (xc, 'chainX', 'bought', 'chain')
-    out['cable_chain_y'] = (yc, 'chainY', 'bought', 'chain')
+    out['cable_chain_x'] = (xc, 'chainX', 'printed', 'chain')     # v2.21: printed links (frame/chains.py)
+    out['cable_chain_y'] = (yc, 'chainY', 'printed', 'chain')
     if cables:
         out.update(CB.harness(PYC, PXB))
         out.update(CB.wrist_harness(PYC, PXB, h, wrist_deg))
@@ -412,6 +412,9 @@ if __name__ == '__main__':
             continue
         ax, deg = print_orient(k)
         d[k] = dfm.report(dfm.orient(s, ax, deg), s)
+    if not QUICK_WRIST:                          # printed cable chain links (already in print orientation)
+        for k, (s, q) in C.printed_chain_parts().items():
+            d[k] = dfm.report(dfm.orient(s, V(1, 0, 0), 0), s)
     R['dfm_frame'] = d
     json.dump(R, open(os.path.join(OUT, 'assembly_review.json'), 'w'), indent=1, default=str)
     print(json.dumps({k: R[k] for k in R if k not in ('dfm_frame', 'fastener_engagement')}, indent=1, default=str)[:6000])

@@ -1,10 +1,11 @@
 # Project status and history
 
-Last update: 2 Dec 2026 (v2.20: boom camera mount on the X idler end cap; post foot, the post comes off the Y carriage with 4 screws).
+Last update: 3 Dec 2026 (v2.21: own printed cable chain links instead of a bought chain).
 
 ## Where we are
 The whole device is modelled in FreeCAD (Python scripts), checked and exported:
-- 26 printed parts (17 frame + 9 wrist module), all pass the DFM rules, STEP in `out/printed/`.
+- 29 printed parts (17 frame + 9 wrist module + 3 chain parts), STEP in `out/printed/`. All pass the DFM rules except
+  the chain links (small, accepted: see the v2.21 check results).
 - FEA of the load-carrying printed parts (`tools/fea.py`, `out/fea.json`) and a backlash budget: `docs/stiffness_review.md`.
 - Whole device STEP + FCStd in two poses (parked, working), coloured, grouped tree.
 - Real cable chains (rebuilt per pose), cable harness tubes, wiring map (`wiring.md`).
@@ -24,7 +25,17 @@ The whole device is modelled in FreeCAD (Python scripts), checked and exported:
 - Parts checklist with shop links for the teacher: artifact "ETZ Plotter Parts" (https://claude.ai/artifact/M8HTCgmFh44aH4F9nQc8U6).
 - 3D build-steps page (new account, 21 Oct): https://claude.ai/artifact/S7toKVhgE4pYoQYChNBrtc. The old Parts checklist link belonged to the old account.
 
-## Check results (full run 2 Dec 2026, v2.20; same results as v2.17 unless noted)
+## Check results (full run 3 Dec 2026, v2.21; same results as v2.17 unless noted)
+- v2.21: whole-device run clean with the printed chains (static_park {}, 54-pose sweep, 16-pose fastener sweep,
+  detailed models, parked in zones); X bend x 412..494, Y bend y 250..418. Chain link check (own script): one valid
+  solid, a neighbour link turns 0..74 deg with no overlap, the stops touch at 0 and 75.4 deg (0.19 mm3 contact = the
+  stop faces). Chain DFM: overhang 0, bridge 8.4 (link) / 4.4 / 8.4; NOT clean: min wall 0.19 (the free tips of the
+  45 deg supports under the top bar and the stop wedges) and 20..28 sharp internal edges (left by the neighbour-swing
+  cut). Accepted for these 3 small parts: the thin bits are tips, not load paths. Stability: tipping 17.9 m/s2, worst
+  rail moment 2.13 N m, sag 0.20 mm, servo 20.6 % of stall. Assembly simulation 0 problems. Not printed or tested
+  yet: the snap fit and bend. The 3 chain STEP files were exported without the GUI; the coloured whole-device STEP /
+  FCStd in `out/` are still v2.20 (the GUI export quit at once while another FreeCAD window was open): rerun
+  `fcgui.bat export_gui.py` with FreeCAD closed.
 - v2.20: whole-device run clean (static_park {}, 54-pose sweep, 16-pose fastener sweep, detailed models, every printed
   part DFM thin 0 / sharp 0 / overhang 0; post_foot min wall 3.98, camera_mount 2.42), parked in zones. The first run
   found 3 touches, fixed: Y carriage zip tie in the foot flange (tie + bundle 2.5 mm to +x), a socket bolt head in the
@@ -62,6 +73,13 @@ The whole device is modelled in FreeCAD (Python scripts), checked and exported:
 - v2.5 (11 Oct): zip ties and wrist cables. The zip-tie slot pairs were turned 90 deg (a tie could not wrap the cable): `zip_pair` now puts the slots either side of the cable. 10 ties modelled (`W.ZIPS`, `frame.ZIPS`, post ties, 2 round the top arm). Wrist harness drawn and rebuilt per pose (`W.harness_paths`, `cables.wrist_harness`): camera, hall, stepper leads -> end plate -> top arm -> under the X block; servo lead under the carriage plate. Hall lead hole moved: it came up under the stepper; the sensor now sits leads-down and its leads run under the shelf to a hole beside the end plate. All wrist cables stay inside zone 2 when parked (y < 79.9). Spare tie slots with no cable removed (Y motor mount, Y idler bracket, X motor mount). Controller switched to the ESP32-S3-DevKitC-1 N16R8 (Egor): board in the model, new pin map in wiring.md (avoids strapping, flash, PSRAM and USB pins).
 - v2.6 (11 Oct): Egor's STEP models in `vendor/` (MG996R, 25T aluminium arm horn, 11HS12-0674S, 17HS16-2004S1; 684 open bearing and MGN12 meshes kept for reference). Export uses them; `world(detail=True)` and `assembly.py` `detailed_*` checks re-check with them. MG996R fitted from its model: case 40.4 x 20, tab holes 48.4 apart (M2 bolts + large washers, M3 left 2 mm of plastic), rib grooves under the tabs, servo plate moved to y 3.56 so the arm stays at y 20, lead exits at the spline end. Top arm: centre screw + one M3 into the horn at r 24 (lightening slot starts at x 31, arm ties at x 36/56). Y motor turned so its lead stub points +y (it hit the battery). TMC2209s were drawn 10 mm wide at 11 mm pitch (real 15.3): now a 2 x 2 grid on female headers. Generated models: ESP32 board with module, USB-C and headers; regulators; DRV5023 body; flag magnet.
 - v2.7 (12 Oct): Egor's review request (sag, bending, backlash, open belts; photos of the motor mounts). New `tools/fea.py` (gmsh + CalculiX): x_idler_bracket failed (0.65 deg idler tilt, 14 MPa) and x_motor_mount was borderline (0.2 deg). x_motor_mount: 6 mm plate, flanges, arms also bolted to the post's -x face (0.025 deg). y_motor_mount: 6 mm plate, base both sides, 4 gussets, 4 fixed screws, no slots. Both idlers on sliders pushed by an M3 screw in a lug. The X side plate and slider sit above z 155: the wrist harness passed through the old plate at X 380..400 (the sweep never sampled there). Open belts: Y clamp 30 mm / 3 screws, X clamp 42 mm / 3 screws, ends meet over the middle screw. Backlash budget 0.11 mm (Y), 0.07 mm (X) (`stability.json`). Y motor cable rerouted round the new base. Hall sensor, flag magnet, their pocket, lead and coupon D1 pockets removed (Egor); D1 is now `tol_D1_press_bearing`.
+- v2.21 (3 Dec): Egor chose to print the cable chains (option B) instead of buying them. `frame/chains.py` builds a
+  PETG link with the bought chain's outside (15 x 23) and R18 bend: pitch 22, narrow rear cheeks with d5 snap pins,
+  wide front cheeks with d5.6 holes, bars that stop the joint at 0 and 75.4 deg, 45 deg supports so it prints without
+  support (bridge 8.4). Cable space 12.8 x 10, closed links (cables are threaded through). End links keep the old screw
+  places; the moving end prints floor down. X chain 14 links (308 mm, fixed end x 230..255), Y chain 11 links (242 mm).
+  Print: `chain_link_x28`, `chain_end_fixed_x2`, `chain_end_moving_x2`. The neighbour clearance is a 2D swing of the
+  side profile (the 3D sweep took 2.5 h; now 2 min).
 - v2.20 (2 Dec): Egor: (1) a real mount for the glued boom camera; (2) the post must come off the Y axis easily but stay
   strong. (1) `camera_mount` (new printed part) on the X idler bracket's end cap, 2x M3x12 into 2 Ruthex inserts in the
   cap's +x face (no free boom face near the end: rail below, chain on top, idler clamp wall + T-nuts on -y). Board on the

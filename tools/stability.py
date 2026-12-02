@@ -1,7 +1,7 @@
 """ETZ plotter v2: masses, tipping, rail moment loads and boom/post deflection.
 Run with FreeCAD's python:  ./fcpy tools/stability.py   -> out/stability.json
 Masses: bought parts from datasheets (grams below), printed parts from the CAD volume
-x PETG 1.27 g/cm3 x 0.65 (4 walls, 40 % gyroid), plywood 0.68 g/cm3, chains 0.6 x nylon 1.14."""
+x PETG 1.27 g/cm3 x 0.65 (4 walls, 40 % gyroid), plywood 0.68 g/cm3, printed chain links PETG x 0.95."""
 import json, math, os, sys
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [HERE, os.path.join(HERE, 'wrist'), os.path.join(HERE, 'frame')]
@@ -37,7 +37,7 @@ def grams(name, shape, kind, col):
     if name == 'plywood_base':
         return v * 0.68
     if name.startswith('cable_chain'):
-        return v * 1.14 * 0.6
+        return v * 1.27 * 0.95          # v2.21 printed PETG links: 2.4 mm walls print nearly solid
     if kind == 'printed':
         return v * 1.27 * 0.65
     if kind == 'fastener':

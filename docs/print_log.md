@@ -32,6 +32,9 @@ Status: `printed` / `REPRINT` (model changed since) / `-` (not printed yet).
 | 3 | `wrist_shelf` | 1 | - | | | ok to print |
 | 3 | `wrist_wrist_hub` | 1 | - | | | ok to print |
 | 5 | `y_chain_guide` | 1 | - | | | |
+| 5 | `chain_link_x28` | 28 | - | | | v2.21 new: printed cable chain, 14 X + 11 Y + 3 spare. PETG. Print 3 links + 1 of each end first and test the snap and the bend |
+| 5 | `chain_end_fixed_x2` | 2 | - | | | v2.21: fixed end of each chain (boom top, Y chain guide), open top |
+| 5 | `chain_end_moving_x2` | 2 | - | | | v2.21: moving end (chain post, Y carriage); prints floor down |
 
 Test stands (not plotter parts):
 
