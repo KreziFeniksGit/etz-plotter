@@ -38,7 +38,8 @@ Before anything: practise the whole run on the digital twin (`python laptop/run.
 
 **Measured 2 Dec (Egor, no switches yet: zero set by hand ~1 mm from one end, jogged to ~1 mm from the other):**
 X 0..12300 steps (153.8 mm at 80 steps/mm; model 165, worst ETZ sheet needs 163) - **11 mm short, cause open**.
-Y 0..-27500 steps, zeroed at the Y motor (+y) end (343.8 mm; model 336).
+Y 0..-27500 steps, zeroed at the Y idler end (343.8 mm; model 336): Y ran backwards, Egor set `dir y` (2 Dec), so
+now + = away from the idler / home switch end, as the firmware and laptop expect. Limits: `xmax 150`, `ymax 339`.
 Ruler: `m y 10000` = 124 mm (80.6 steps/mm), `m x 8000` = 99 mm (80.8 steps/mm) -> X travel 152 mm, Y 341 mm.
 X is stopped by the orange plastic stopper in the rail end (keeps the block from sliding off). In the model the X
 block (z 139..149) passes UNDER the X idler end cap (bottom z 150), so the cap is not a hard stop: do not just
