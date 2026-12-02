@@ -61,6 +61,10 @@ remove the stopper - the block could run off the rail and lose its balls.
    follow 0 / 90 / 180? Does it buzz at the ends (then narrow `cal`)? Note the pulses.
    **Done 2 Dec (Egor): servo works; 0 deg (500 us) = arm far up**, so a lower pulse lifts ([`servo_sign`] likely -1).
    The grab heights he calibrates himself.
+   **Measured 2 Dec (Egor), servo degrees (0 deg = 500 us) to touch the top of a stack:** 1 stack 32, 2: 28, 3: 25,
+   4: 22, 5: 19, 6: 15. Fit (all within 0.4 deg): `servo_us_level` 724.6, `servo_us_per_deg` 10.14, `servo_sign` -1
+   (in `laptop/machine_cal.json`). Carry height 36 mm = servo 11.3 deg. Egor drives the machine from the serial
+   monitor for now, not the laptop programs.
 1. `servo 1500`: arms level? Measure the magnet face height above the table: should be about 22.5 mm.
 2. Find the pulse for face height 5 mm (touching a single checker: 5 mm) and for 40 mm: `servo 1300`, `servo 1700`...
    With us5, us40: [`servo_us_per_deg`] = |us40 - us5| / 25.2, [`servo_sign`] = +1 if us40 > us5 else -1,

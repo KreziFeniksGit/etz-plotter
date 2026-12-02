@@ -1,0 +1,9 @@
+{
+ "servo_us_level": 724.6,
+ "servo_us_per_deg": 10.14,
+ "servo_sign": -1.0,
+ "steps_per_mm_x": 80.8,
+ "steps_per_mm_y": 80.6,
+ "speed_x": 8200.0,
+ "speed_y": 8200.0
+}

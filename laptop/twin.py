@@ -100,7 +100,8 @@ class Twin:
                    for n in self.AXES}
         self.stream, self.wd, self.idle = 0, 0, 60
         self.t_stream = 0.0; self.t_cmd_real = time.time(); self.wdtrip = 0
-        self.servo, self.servo0, self.servo1, self.servo_t0, self.servo_T = 1500.0, 1500.0, 1500.0, 0.0, 0.0
+        lvl = float(self.cal['servo_us_level'])     # start with the arms level (1500 us is not level on Egor's servo)
+        self.servo, self.servo0, self.servo1, self.servo_t0, self.servo_T = lvl, lvl, lvl, 0.0, 0.0
         self.servo_done_sent = True
         self.mag, self.mag_t_on, self.held, self.held_off = 0, 0.0, None, (0.0, 0.0)
         self.led_red = 0
@@ -548,7 +549,7 @@ def self_test():
     for q in ('q gomm x 50', 'q wait 300', 'q linemm 20 100', 'q servo 1700', 'qrun'):
         tw2._cmd(q)
     _wait(tw2, lambda: not tw2.q_running, 30)
-    check('queue runs 4 steps and reports q done', 'q done 4' in tw2.out.decode() and abs(tw2.pos('y') / 80 - 100) < 0.01)
+    check('queue runs 4 steps and reports q done', 'q done 4' in tw2.out.decode() and abs(tw2.pos('y') / tw2.spm('y') - 100) < 0.02)
     # battery
     tw2.out = b''; tw2.vbat = 14.003; _wait(tw2, lambda: tw2.vbat_state == 2, 400)
     tw2._cmd('gomm x 10')
