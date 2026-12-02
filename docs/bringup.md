@@ -38,7 +38,11 @@ Before anything: practise the whole run on the digital twin (`python laptop/run.
 
 **Measured 2 Dec (Egor, no switches yet: zero set by hand ~1 mm from one end, jogged to ~1 mm from the other):**
 X 0..12300 steps (153.8 mm at 80 steps/mm; model 165, worst ETZ sheet needs 163) - **11 mm short, cause open**.
-Y 0..-27500 steps, zeroed at the Y motor (+y) end (343.8 mm; model 336). Steps/mm not yet checked with a ruler.
+Y 0..-27500 steps, zeroed at the Y motor (+y) end (343.8 mm; model 336).
+Ruler: `m y 10000` = 124 mm (80.6 steps/mm), `m x 8000` = 99 mm (80.8 steps/mm) -> X travel 152 mm, Y 341 mm.
+X is stopped by the orange plastic stopper in the rail end (keeps the block from sliding off). In the model the X
+block (z 139..149) passes UNDER the X idler end cap (bottom z 150), so the cap is not a hard stop: do not just
+remove the stopper - the block could run off the rail and lose its balls.
 
 ## 4. Steps per mm
 1. `home all`, mark the carriage on the profile, `gomm y 200`, measure the real distance D with a ruler.
