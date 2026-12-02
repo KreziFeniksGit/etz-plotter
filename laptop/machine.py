@@ -45,6 +45,7 @@ DEFAULTS = {
     'h_carry': 36.0,                   # face height while carrying over stacks (5 stacked = 25 mm + held checker 5 + margin)
     'h_clear': 2.0,                    # extra height when approaching a stack top
     'capture_r': 6.0,                  # magnet catches a checker whose centre is within this (VERIFY with the real magnet)
+    'home_at_start': True,             # run.py: `home all` after Start. False = no switches yet: X / Y must be zeroed by hand
 }
 
 def load_cal(path=CAL_FILE):
@@ -95,6 +96,44 @@ class FieldTransform:
 
     def describe(self):
         return 'turned %.2f deg, mark 27 at (%.1f, %.1f) mm' % (math.degrees(self.a) - 90.0, self.ox, self.oy)
+
+class AffineTransform:
+    """field (X, Y) -> machine (mx, my) as a full 2D affine map: machine = L @ field + t. Unlike FieldTransform it
+    also carries scale and skew, so it holds what a camera measured from many points (the boom camera: real X / Y
+    steps/mm and the X-Y angle are in it). Same methods as FieldTransform, so run.py uses either."""
+    def __init__(self, L, t):
+        self.L = [[float(L[0][0]), float(L[0][1])], [float(L[1][0]), float(L[1][1])]]
+        self.t = (float(t[0]), float(t[1]))
+        (a, b), (c, d) = self.L
+        det = a * d - b * c
+        if abs(det) < 1e-9:
+            raise ValueError('field -> machine map is flat (det 0)')
+        self.Li = [[d / det, -b / det], [-c / det, a / det]]
+
+    @classmethod
+    def from_field_to_axis(cls, A, cal):
+        """A: 2x3 field mm -> firmware axis mm (boom_cam Tfa). Axis -> machine is a pure shift (axis_to_magnet)."""
+        dx, dy = axis_to_magnet(0.0, 0.0, cal)
+        return cls([A[0][:2], A[1][:2]], (A[0][2] + dx, A[1][2] + dy))
+
+    def to_machine(self, X, Y):
+        (a, b), (c, d) = self.L
+        return a * X + b * Y + self.t[0], c * X + d * Y + self.t[1]
+
+    def to_field(self, mx, my):
+        (a, b), (c, d) = self.Li
+        u, v = mx - self.t[0], my - self.t[1]
+        return a * u + b * v, c * u + d * v
+
+    def residual(self, pairs):
+        return max(math.dist(self.to_machine(*f), m) for f, m in pairs)
+
+    def describe(self):
+        (a, b), (c, d) = self.L
+        turn = math.degrees(math.atan2(c, a)) - 90.0
+        sx, sy = math.hypot(a, c), math.hypot(b, d)
+        mx, my = self.to_machine(0.0, 0.0)
+        return 'turned %.2f deg, mark 27 at (%.1f, %.1f) mm, scale %.4f / %.4f' % (turn, mx, my, sx, sy)
 
 # ---------------------------------------------------------------- machine <-> carriage <-> firmware axis
 def magnet_to_carriage(mx, my):

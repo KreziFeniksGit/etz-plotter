@@ -119,6 +119,11 @@ remove the stopper - the block could run off the rail and lose its balls.
   the difference = the offset (to be added to machine.py).
 - Field check: scan, then send the magnet over mark 27, 28, 29 (run window / `linemm`): must be within 1 mm of the centres.
 
+- **Run program with the boom camera (written 2 Dec, not run yet):** after boom_cam calib + offset, close boom_cam,
+  `python laptop/run.py`, board = COM3, Camera 0, task 1. No switches yet: put `"home_at_start": false` in
+  `machine_cal.json` and `zero x` / `zero y` at the ends first. Tick "check scan at the end" for the first runs.
+  Pass: the log says "field: ... (from the grid dots)", the checker lands in the cell, the check scan says 1 / 1.
+
 ## 10. Reach check (fixed in the model v2.17)
 - v2.17: X travel PXB 287..452 and the machine 13 mm further from the field (plywood -x edge 77 mm from the polygon
   edge). Even with the sheet at the ETZ limits (5 mm off, 3 deg turned) every cell is in reach, with about 1 mm to spare

@@ -8,8 +8,11 @@ The competition run program (ETZ 3.5 cycle), for the real plotter or the digital
      up -> wrist turn -> line to the cell -> down -> magnet off -> up
   6. park, red LED off, report the time
 Safety: CRASH / HOT / watchdog / battery stop / queue stopped -> abort: stop, magnet off, lift, park if possible, LED off.
-Camera: on the twin the scan comes from the simulation; on the real plotter the camera scan is not built yet (the
-camera is not chosen) - RealCamera says so.
+Camera: on the twin the scan comes from the simulation; on the real plotter from the boom camera (BoomCamera = the
+scan of boom_cam.py: calib + offset must be done there first). The boom camera measures the sheet from every grid dot
+(field -> machine with the real scale), not from the 3 marks. NOT RUN ON THE PLOTTER YET.
+Options: home_at_start in machine_cal.json (false = no switches, zero X / Y by hand first); "check scan at the end" =
+one more scan after the last move, compares the top colour in every goal cell (reports, does not fix).
 
 Run:  python run.py               window (choose the twin or the ESP32 port)
       python run.py --test        the ETZ debug tasks + random tasks end to end on the twin, plus fault injection
@@ -32,15 +35,54 @@ class TwinCamera:
     def scan(self):
         return self.twin.scan()
 
-class RealCamera:
+class BoomCamera:
+    """the real camera on the X idler bracket (boom_cam.py), driven during the run. scan() = boom_cam's one Y sweep;
+    afterwards self.transform holds the sheet as the camera measured it from every grid dot (field -> machine, with
+    the real scale and X-Y angle from `offset`), so run.py does not fit a rigid map to the 3 marks.
+    Needs calib + offset done in boom_cam.py first. NOT RUN ON THE PLOTTER YET."""
+    def __init__(self, link, index=0, cal=None, log=print):
+        import cv2
+        import boom_cam as B
+        self.cal = cal or M.load_cal()
+        cap = cv2.VideoCapture(index, cv2.CAP_DSHOW)
+        cap.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*'MJPG'))
+        cap.set(cv2.CAP_PROP_FRAME_WIDTH, 1920); cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 1080)
+        if not cap.isOpened():
+            raise RunAborted('camera %d not found' % index)
+        self.app = B.BoomApp(link, cap, self.cal, log=lambda t: log('info', t.strip()))
+        if self.app.A is None or not self.app.tab or self.app.mask is None:
+            raise RunAborted('boom camera: run calib and offset in boom_cam.py first')
+        self.transform = None
+        self.alive = True
+        threading.Thread(target=self._frames, daemon=True).start()       # grab() needs fresh frames coming in
+
+    def _frames(self):
+        while self.alive:
+            if not self.app.read_camera():
+                time.sleep(0.05)
+
     def scan(self):
-        raise RunAborted('camera scan on the real plotter is not built yet (camera not chosen) - see docs/bringup.md')
+        self.app.abort = None
+        try:
+            self.app.scan()
+        except RuntimeError as e:
+            raise RunAborted('scan: %s' % (self.app.abort or e))
+        self.transform = M.AffineTransform.from_field_to_axis(self.app.Tfa.tolist(), self.cal)
+        if self.app.blind:
+            raise RunAborted('the camera did not see cells %s (sheet outside the sweep?)' % ' '.join(self.app.blind))
+        return {}, self.app.tops()
+
+    def close(self):
+        self.alive = False
+        self.app.cap.release()
 
 class Runner:
     """Drives one run over an EspLink (real port or twin). log(kind, text) receives messages for the window."""
-    def __init__(self, link, camera, cal=None, log=print, speed=1.0):
+    def __init__(self, link, camera, cal=None, log=print, speed=1.0, verify=False):
         self.link, self.camera, self.cal = link, camera, cal or M.load_cal()
         self.log, self.speed = log, speed
+        self.verify = verify                               # scan again after the last move and compare with the goal
+        self.check_result = None                           # (good, total, problems) of that scan
         self.events = queue.Queue()
         self.abort_reason = None
         self.wrist = 0.0
@@ -131,16 +173,27 @@ class Runner:
                          'jerk x %d' % cal['jerk_ms'], 'jerk y %d' % cal['jerk_ms']):
                 self.send(line)
             self.send('servo %d' % M.servo_us(self.cal['h_carry'], self.cal))
-            self.send('home all')
-            self.wait_state(lambda s: all(a.get('homed') for a in s['ax'] if a['n'] in 'xy') and not any(a['run'] for a in s['ax']),
-                            30, 'homing')
+            homed = lambda s: all(a.get('homed') for a in s['ax'] if a['n'] in 'xy') and not any(a['run'] for a in s['ax'])
+            if cal.get('home_at_start', True):
+                self.send('home all')
+                self.wait_state(homed, 30, 'homing')
+            else:                                          # no switches: zeroed by hand before the run
+                try:
+                    self.wait_state(homed, 2, 'X / Y zeroed')
+                except RunAborted:
+                    raise RunAborted('X and Y are not zeroed (home_at_start is off): `zero x`, `zero y` at their ends first')
             self.phase = 'scanning'
             marks, tops = self.camera.scan()
-            pairs = [(F.MARKS[mid], marks[mid]) for mid in F.MARK_IDS if mid in marks]
-            if len(pairs) < 2:
-                raise RunAborted('field not found: only %d marks seen' % len(pairs))
-            self.transform = M.FieldTransform.fit(pairs)
-            self.log('info', 'field: %s (fit error %.1f mm)' % (self.transform.describe(), self.transform.residual(pairs)))
+            measured = getattr(self.camera, 'transform', None)
+            if measured is not None:                       # the camera measured the whole sheet itself
+                self.transform = measured
+                self.log('info', 'field: %s (from the grid dots)' % measured.describe())
+            else:
+                pairs = [(F.MARKS[mid], marks[mid]) for mid in F.MARK_IDS if mid in marks]
+                if len(pairs) < 2:
+                    raise RunAborted('field not found: only %d marks seen' % len(pairs))
+                self.transform = M.FieldTransform.fit(pairs)
+                self.log('info', 'field: %s (fit error %.1f mm)' % (self.transform.describe(), self.transform.residual(pairs)))
             self.scene = T.Scene.from_scan(tops, self.transform)
             self.phase = 'planning'
             self.task = T.build(self.number, self.scene, self.params)
@@ -165,14 +218,45 @@ class Runner:
                 pos.setdefault(q, dst)
                 self.log('info', 'move %d/%d done: %s %s -> %s' % (i + 1, self.steps_n, self.task.colour.get(c, '?'),
                                                                   R.pname(p, latin=False), R.pname(q, latin=False)))
+            if self.verify:
+                self.phase = 'checking'
+                self.check_placed()
             self.park()
             self.phase = 'done'
             self.took = (time.time() - self.t_start) * self.speed
-            self.log('info', 'finished in %.1f s (planned %.1f s + homing / scan)' % (self.took, self.plan.total))
+            self.log('info', 'finished in %.1f s (planned %.1f s + homing / scan%s)' % (
+                self.took, self.plan.total, ' / check' if self.verify else ''))
             return True
         except RunAborted as e:
             self.abort(str(e))
             return False
+
+    def check_placed(self):
+        """one more scan after the last move: is the right colour on top in every goal cell (ETZ 2.4: centre inside
+        the cell)? Only the top of each stack can be seen; stack heights are not checked. Logs and keeps the result,
+        moves nothing (a wrong cell is reported, not fixed)."""
+        self.send('servo %d' % M.servo_us(self.cal['h_carry'], self.cal))
+        _, tops = self.camera.scan()
+        tf = getattr(self.camera, 'transform', None) or self.transform
+        seen = [(*tf.to_field(mx, my), colour) for mx, my, colour, tag, levels, angle in tops]
+        good, total, problems, worst = 0, 0, [], 0.0
+        for cell, ids in self.task.goal_stacks().items():
+            want = self.task.colour.get(ids[-1], '?')
+            if not isinstance(cell, tuple) or len(cell) != 2 or want == '?':
+                continue
+            total += 1
+            here = [(X, Y, c) for X, Y, c in seen if F.placed_in(X, Y, cell)]
+            if any(c == want for X, Y, c in here):
+                good += 1
+                X, Y, _ = next(t for t in here if t[2] == want)
+                worst = max(worst, math.dist((X, Y), F.cell_centre(*cell)))
+            else:
+                problems.append('%s: wanted %s on top, saw %s' % (F.cell_name(cell, latin=False), want,
+                                                                    ', '.join(c for _, _, c in here) or 'nothing'))
+        self.check_result = (good, total, problems)
+        self.log('info' if good == total else 'err', 'check scan: %d / %d goal cells right, worst %.1f mm off the '
+                 'cell centre%s' % (good, total, worst, ''.join('\n  ' + p for p in problems)))
+        self.warnings += problems
 
     def axis_cmd(self, field_pt, shift=(0.0, 0.0)):
         """field mm -> 'linemm ax ay' (machine shift added, clamped into reach; warns when that moves it a lot).
@@ -248,6 +332,10 @@ def window(master=None):
     ttk.Label(top, text='Task').pack(side='left', padx=(10, 2))
     names = ['%d  %s' % (n, td.title) for n, td in T.TASKS.items()]
     task = ttk.Combobox(top, values=names, width=40, state='readonly'); task.current(0); task.pack(side='left')
+    ttk.Label(top, text='Camera').pack(side='left', padx=(10, 2))
+    camno = ttk.Entry(top, width=3); camno.insert(0, '0'); camno.pack(side='left')
+    check = tk.BooleanVar(value=False)
+    ttk.Checkbutton(top, text='check scan at the end', variable=check).pack(side='left', padx=(10, 0))
     pframe = ttk.Frame(root, padding=(6, 0)); pframe.pack(fill='x')
     entries = {}
     def show_params(*_):
@@ -287,9 +375,13 @@ def window(master=None):
             cam = TwinCamera(tw)
         else:
             link.connect(board.get().split()[0])
-            cam = RealCamera()
+            try:
+                cam = BoomCamera(link, int(camno.get() or 0), log=log)
+            except (RunAborted, ValueError) as e:
+                link.disconnect()
+                log('err', 'camera: %s' % e); return
         st['link'] = link
-        st['runner'] = Runner(link, cam, log=log)
+        st['runner'] = Runner(link, cam, log=log, verify=check.get())
 
     def arm():
         connect()
@@ -344,8 +436,10 @@ def window(master=None):
     return root
 
 # ---------------------------------------------------------------- end-to-end test on the twin
-def _twin_run(setup, number, params, sheet=(0.0, 0.0, 0.0), speed=25.0, fault=None, seed=1):
-    """setup(world) puts checkers; returns (ok, runner, twin, seconds_virtual)"""
+def _twin_run(setup, number, params, sheet=(0.0, 0.0, 0.0), speed=25.0, fault=None, seed=1, camera=TwinCamera,
+              verify=False, cal=None, before=()):
+    """setup(world) puts checkers; camera(twin) makes the camera; before = board lines sent first.
+    Returns (runner, twin, log lines, seconds_virtual)"""
     link = EspLink()
     link.connect(None, fake=True, speed=speed)
     tw = link.ser
@@ -354,7 +448,9 @@ def _twin_run(setup, number, params, sheet=(0.0, 0.0, 0.0), speed=25.0, fault=No
     tw.world.sheet = M.FieldTransform(nominal.a + math.radians(sheet[2]), nominal.ox + sheet[0], nominal.oy + sheet[1])
     setup(tw.world)
     lines = []
-    r = Runner(link, TwinCamera(tw), log=lambda k, t: lines.append((k, t)), speed=speed)
+    for l in before:
+        link.send(l)
+    r = Runner(link, camera(tw), cal=cal, log=lambda k, t: lines.append((k, t)), speed=speed, verify=verify)
     time.sleep(0.4)
     r.arm(number, params)
     th = threading.Thread(target=r.run, daemon=True); th.start()
@@ -441,7 +537,46 @@ def self_test(n_random=30):
                       [x.colour + ('' if x.lid_up else '(lid down)') for x in s.checkers], ' FALLEN' if s.fallen else ''))
     check('random colour tasks (6 checkers, 2 per colour stacked): %d / %d placed, mean %.0f s' % (
         good, n_random, sum(times) / len(times)), good == n_random)
-    # 6. faults
+    # 6. camera-measured sheet map (the boom camera path), check scan, start without switches
+    A = M.AffineTransform([[0.01, -1.012], [0.998, 0.02]], (577.0, 118.0))
+    worst = max(math.dist(A.to_field(*A.to_machine(X, Y)), (X, Y)) for X, Y in ((0, 0), (224, 0), (252, 168)))
+    cal0 = M.load_cal()
+    B = M.AffineTransform.from_field_to_axis([[0.0, 1.0, 5.0], [1.0, 0.0, 7.0]], cal0)
+    ax = M.magnet_to_axis(*B.to_machine(3.0, 4.0), cal0)
+    check('affine map: field -> machine -> field within 1e-9 mm; field -> axis as given',
+          worst < 1e-9 and math.dist(ax, (9.0, 10.0)) < 1e-9)
+    class MeasuredCamera(TwinCamera):              # like BoomCamera: no marks, the whole sheet map instead
+        def scan(self):
+            marks, tops = self.twin.scan()
+            s = self.twin.world.sheet
+            o = s.to_machine(0, 0); ex = s.to_machine(1, 0); ey = s.to_machine(0, 1)
+            self.transform = M.AffineTransform([[ex[0] - o[0], ey[0] - o[0]], [ex[1] - o[1], ey[1] - o[1]]], o)
+            return {}, tops
+    r, tw, lines, vt = _twin_run(lambda w: w.put_cell('Д1', 'red'), 1, {'from': 'Д1', 'to': 'Д5'}, sheet=(3.0, -2.0, 1.5),
+                                 camera=MeasuredCamera, verify=True)
+    check('camera sheet map (no marks) + check scan: Д1 -> Д5, check 1 / 1 (%.1f s)' % vt,
+          r.phase == 'done' and _placed(tw, F.parse_cell('Д5'), 0, 'red') and r.check_result and r.check_result[:2] == (1, 1))
+    class BumpCamera(TwinCamera):                  # the second scan finds the checkers pushed 15 mm (knocked)
+        n = 0
+        def scan(self):
+            self.n += 1
+            if self.n == 2:
+                with self.twin.lock:
+                    for s in self.twin.world.stacks:
+                        s.mx += 15.0
+            return self.twin.scan()
+    r, tw, lines, vt = _twin_run(spread, 6, {'cell': 'В4', 'order': 'red,green,blue'}, camera=BumpCamera, verify=True)
+    check('check scan: a knocked stack is reported (%s)' % (r.check_result and r.check_result[2]),
+          r.phase == 'done' and r.check_result and r.check_result[0] == 0 and r.check_result[2])
+    nosw = dict(cal0, home_at_start=False)
+    r, tw, lines, vt = _twin_run(lambda w: w.put_cell('Д1', 'red'), 1, {'from': 'Д1', 'to': 'Д5'}, cal=nosw)
+    check('no switches, not zeroed -> refused before any move', r.phase == 'aborted' and
+          any('not zeroed' in t for k, t in lines))
+    r, tw, lines, vt = _twin_run(lambda w: w.put_cell('Д1', 'red'), 1, {'from': 'Д1', 'to': 'Д5'}, cal=nosw,
+                                 before=('zero x', 'zero y'))
+    check('no switches, zeroed by hand -> runs without `home all`', r.phase == 'done' and
+          not any(k == 'tx' and t == 'home all' for k, t in lines) and _placed(tw, F.parse_cell('Д5'), 0, 'red'))
+    # 7. faults
     r, tw, lines, vt = _twin_run(spread, 6, {'cell': 'В4', 'order': 'red,green,blue'}, fault='battery')
     check('fault: battery stop -> run aborted, magnet off, LED off', r.phase == 'aborted' and tw.mag == 0 and tw.led_red == 0)
     r, tw, lines, vt = _twin_run(spread, 6, {'cell': 'В4', 'order': 'red,green,blue'}, fault='crash')

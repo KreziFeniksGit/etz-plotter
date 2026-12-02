@@ -89,6 +89,10 @@ The whole device is modelled in FreeCAD (Python scripts), checked and exported:
    bottom third. App `laptop/boom_cam.py` (calib from the printed grid dots, offset by dropping and re-finding a
    checker, scan by one Y sweep): picture part tested on the real photo, motor parts not yet run. Open: stack parallax,
    the wrist part in CAD (camera now on the idler bracket, not the wrist shelf).
+   **2 Dec, written without the plotter:** `run.py` drives the boom camera (`BoomCamera`: the boom_cam scan, the sheet
+   map measured from every grid dot with the real scale / X-Y angle, `machine.AffineTransform`), `home_at_start`
+   (false = no switches, zero by hand) and an optional check scan after the last move (top colour per goal cell,
+   reported, not fixed). Tested on the twin only; the BoomCamera glue only with a stub (no camera, no board).
 5. Organisers: is a self-designed PCB with plug-in TMC2209 allowed; V pin of connectors A and B.
 6. PCB v1.0 routed (`pcb/`): before ordering, Egor sends photos of the ESP32 board, TMC2209, Mini560 Pro, BSS138 module, motor plugs; fix pinouts, re-route, order from JLCPCB.
 7. Not modelled: magnet leads (loose coil, they turn with the wrist). VERIFY which side the 17HS4023S connector is on (modelled on +x) and where the servo lead leaves its case.

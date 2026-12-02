@@ -22,6 +22,12 @@ bottom of each picture. `laptop\.venv\Scripts\python laptop\boom_cam.py COM5 0` 
 `--test` checks the picture part on a real photo (`test_data/boom_photo_1.jpg`): dots, cells, lens. **calib / offset /
 scan have not run on the plotter yet.** Stack tops are not corrected for parallax (up to ~15 mm at the picture edge).
 
+**In the run program** (`run.py`, board = COM port, Camera = 0): after Start it homes (or, with `"home_at_start": false`
+in `machine_cal.json` while there are no switches, needs `zero x` / `zero y` done first), runs the same scan, and moves
+by the sheet map the camera measured. "check scan at the end" = one more sweep after the last move: prints which goal
+cells have the wrong colour on top (it does not fix them; costs one sweep of time). Close `boom_cam.py` first (one
+program per port and camera). Tested on the twin; on the plotter NOT yet.
+
 ## Wrist camera app (`cam_app.py`, 2 Dec; not used since the camera moved to the boom)
 `laptop\.venv\Scripts\python laptop\cam_app.py COM5 1` (port, camera index; `--demo` = twin + simulated camera,
 `--test` = self-test). A live camera window and a terminal. Type `calib` (camera scale/turn from two 15 mm moves),
