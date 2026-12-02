@@ -39,6 +39,26 @@ MASK_FILE = os.path.join(HERE, 'bcam_mask.png')   # picture pixels the wrist hid
 BAD_EVENTS =('CRASH', 'HOT ', 'battery stop', 'no answer', 'q stopped', 'watchdog')   # -> stop everything, abort
 
 
+SETTLE_MAX = 1.5                  # s: longest wait for the picture to stop shaking after a move
+STILL_PX = 1.5                    # mean grey change between frames (1/8-size picture) that counts as still (VERIFY)
+
+def small_grey(img):
+    g = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY) if img.ndim == 3 else img
+    return cv2.resize(g, (g.shape[1] // 8, g.shape[0] // 8), interpolation=cv2.INTER_AREA).astype(np.float32)
+
+def wait_still(frames, still=STILL_PX, need=2):
+    """frames: (time, small grey picture) as they come. The boom shakes after a stop: the picture is still when
+    `need` frame-to-frame changes in a row are below `still` (mean |difference|). Returns that time, or None.
+    Instead of a fixed pause: no blurred / shifted photo when it shakes longer, no wasted time when it does not."""
+    prev, calm = None, 0
+    for t, g in frames:
+        if prev is not None:
+            calm = calm + 1 if float(np.abs(g - prev).mean()) < still else 0
+            if calm >= need:
+                return t
+        prev = g
+    return None
+
 def h3(A):
     """2x3 affine -> 3x3"""
     return np.vstack([np.asarray(A, float).reshape(2, 3), [0, 0, 1]])
@@ -218,9 +238,29 @@ class BoomApp(App):
                                '`zero y` (new firmware: that also turns the end limits on)')
         ax = min(max(ax, 0.0), self.cal['travel_x']); ay = min(max(ay, 0.0), self.cal['travel_y'])
         self.run([self.servo(self.cal['h_carry']), 'linemm %.2f %.2f' % (ax, ay)] + list(extra))
-        time.sleep(0.4 / self.speed)                  # the boom stops shaking
+        if self.cap is None:
+            time.sleep(0.4 / self.speed)
+        else:
+            t = wait_still(self.new_frames(), self.cal.get('bcam_still', STILL_PX))
+            if t is None:
+                self.log('  the picture did not stop shaking within %.1f s (photo taken anyway)' % SETTLE_MAX)
         self.check()
         return ax, ay
+
+    def new_frames(self):
+        """each new camera frame (small grey copy) with its time, for up to SETTLE_MAX s"""
+        t0 = time.time()
+        with self.lock:
+            n = self.frame_no
+        while time.time() - t0 < SETTLE_MAX:
+            with self.lock:
+                if self.frame_no > n:
+                    n, img = self.frame_no, self.frame
+                else:
+                    img = None
+            if img is None:
+                time.sleep(0.005); continue
+            yield time.time() - t0, small_grey(img)
 
     def photo(self):
         ax, ay = self.axis()
@@ -717,6 +757,19 @@ def self_test():
     err = max(float(l.split()[4]) for l in lines if l.split() and l.split()[0].isdigit())
     check('sweep: every photo fits the straight-line camera model within 1 mm (%.2f)' % err, err < 1.0)
     check('sweep: wrist mask hides 3..25 %% of the picture (%.0f)' % (100 * (1 - app.mask.mean())), 0.03 < 1 - app.mask.mean() < 0.25)
+    # settle: the real photo shaken by a dying 6 px wobble at 30 frames/s (+ sensor noise) must be called still
+    # once the wobble is under ~1 px, and never while it is bigger
+    rng = np.random.default_rng(1)
+    def shaken(k):
+        s = 6.0 * math.exp(-k / 4.0) * math.cos(k * 1.9)
+        M_ = np.float32([[1, 0, s], [0, 1, 0.5 * s]])
+        im = cv2.warpAffine(img, M_, img.shape[1::-1], borderMode=cv2.BORDER_REPLICATE)
+        return k / 30.0, small_grey(np.clip(im + rng.normal(0, 3, im.shape), 0, 255).astype(np.uint8))
+    t = wait_still(shaken(k) for k in range(45))
+    wob = [6.0 * math.exp(-k / 4.0) for k in range(45)]
+    k_still = round(t * 30) if t is not None else -1
+    check('settle: still at frame %d (wobble there %.1f px, started 6)' % (k_still, wob[k_still] if t else -1),
+          t is not None and wob[k_still - 2] < 2.5 and k_still >= 4)
     A, emax, _ = fit_affine([(0, 0), (10, 0), (0, 10), (10, 10)], [(5, 5), (5, 15), (-5, 5), (-5, 15)])
     check('affine fit (a 90 deg turn exactly)', emax < 1e-9)
     print('boom_cam self-test:', 'PASS' if ok else 'FAIL')

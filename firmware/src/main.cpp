@@ -55,6 +55,9 @@ struct Cfg {
   float wristTurn;                                 // deg either side of the mark the wrist may go (magnet leads coil)
   // new fields go at the END only: a profile saved by older firmware loads, and the new fields keep their defaults
   float magV;                      // magnet rated volts (NK25/11: 12) on the battery: hold duty x magV / battery V; 0 = no scaling
+  // 2 Dec: homing without switches (the motor feels the end stop through its load reading, StallGuard)
+  float homeSg[2];                 // X, Y: 0 = home on the switch, 1 = home on the end stop (stall)
+  float homeSgSpd, homeSgCur, homeSgPct;   // stall search mm/s, motor current % during it, trip at % of the normal load
 };
 constexpr uint32_t CFG_MAGIC = 0xE7202605;
 // motors (wiring.md section 4): X/Y StepperOnline 17HS16-2004S1 rated 2.0 A, wrist 17HS4023S rated 0.7 A.
@@ -75,7 +78,8 @@ const Cfg DEFAULTS = {CFG_MAGIC, sizeof(Cfg), {
   100.0f, 300.0f, 30.0f,
   14.8f, 14.0f,
   360.0f,
-  12.0f};
+  12.0f,
+  {0.0f, 0.0f}, 40.0f, 60.0f, 50.0f};
 Cfg cfg = DEFAULTS;
 char profileName[16] = "defaults";
 
@@ -641,8 +645,89 @@ int homeMove(Axis &a, float mm, float mmPerS, int want, uint32_t t0) {
 // fast search towards the switch, off it, `back` mm further, slow touch, then position = home offset.
 // The fast search stops at once (no deceleration) so it does not run past the switch's overtravel;
 // any steps lost there do not matter, the slow touch sets the position. Returns false after an "err" reply.
+// End-stop (stall) search, for axes without a switch. Ideas from Klipper / RepRapFirmware sensorless homing and the
+// TMC2209 datasheet (StallGuard4 works in StealthChop, which our driver setup uses; it needs speed, so the search
+// runs faster than the switch search, at reduced current so the bump is gentle). Our own rule, not SGTHRS / DIAG
+// (the DIAG pins are not wired): once at full speed, learn the normal load over 16 readings, then the end stop =
+// two readings in a row below homeSgPct % of it. 1 = end felt, 0 = the move ended without it, -1 timeout,
+// -2 aborted, -3 no usable load reading (normal under 20: this driver's StallGuard gives nothing, see `tune`).
+int stallMove(Axis &a, float mm, uint32_t t0, uint16_t &normal) {
+  int i = axisIndex(a);
+  if (!prepMove(a)) return -2;
+  uint32_t v = (uint32_t)max(1.0f, cfg.homeSgSpd * cfg.spm[i]);
+  a.mot.moveWith(a.mot.position() + toSteps(a, mm), v, a.c->acc, 0);
+  uint32_t sum = 0;
+  uint8_t n = 0, low = 0;
+  normal = 0;
+  while (a.mot.running()) {
+    service(); busyPoll();
+    if (abortReq) { a.mot.halt(); return -2; }
+    if (millis() - t0 > cfg.homeTimeS * 1000.0f) { a.mot.halt(); return -1; }
+    if (a.mot.speed() * 100UL < v * 95UL) continue;       // still speeding up (or already slowing at the end)
+    uint16_t sg;
+    if (!a.drv.readLoad(sg)) continue;
+    a.sg = sg;
+    if (n < 16) {
+      sum += sg;
+      if (++n == 16) {
+        normal = sum / 16;
+        if (normal < 20) { a.mot.halt(); return -3; }
+      }
+      continue;
+    }
+    if (sg * 100UL < (uint32_t)normal * (uint32_t)cfg.homeSgPct) { if (++low >= 2) { a.mot.halt(); return 1; } }
+    else low = 0;
+  }
+  return 0;
+}
+
+bool homeAxisStall(Axis &a) {
+  int i = axisIndex(a);
+  float dir = cfg.homeDir[i] < 0 ? -1.0f : 1.0f;
+  uint32_t t0 = millis();
+  uint8_t keepPct = a.crash.pct;
+  a.crash.pct = 0;                                     // the bump is wanted here: no CRASH for it
+  if (a.ok) a.drv.setCurrent((uint16_t)(a.c->mA * cfg.homeSgCur / 100.0f));
+  uint16_t normal = 0;
+  // 1. 15 mm away from the end first: the search needs ~12 mm to reach speed and learn the normal load
+  int r = stallMove(a, -dir * 15.0f, t0, normal);
+  if (r == 0 || r == 1) r = 1;                         // (a bump here = the far end: fine, it is now away from ours)
+  // 2. the search: travel + 20 mm towards the end
+  if (r == 1) r = stallMove(a, dir * (cfg.maxMm[i] - cfg.minMm[i] + 20.0f), t0, normal);
+  uint16_t atStall = a.sg;
+  a.crash.pct = keepPct;
+  if (a.ok) a.drv.setCurrent(a.c->mA);
+  if (r != 1) {
+    if (r == -3) con.reply("err home %s no load reading (normal %u): end-stop homing cannot work on this driver", a.name, normal);
+    else if (r == 0) con.reply("err home %s ran the whole travel without feeling the end (raise homesgpct?)", a.name);
+    else con.reply("err home %s %s", a.name, r == -2 ? "stopped" : "timeout");
+    return false;
+  }
+  delay(100);                                          // the motor settles against the stop
+  event("home %s: load normal %u, at the stop %u (trip below %u)", a.name, normal, atStall,
+        (unsigned)(normal * cfg.homeSgPct / 100.0f));
+  return true;
+}
+
+// homing: on the switch (default) or on the end stop (set xhomesg 1). Reports how far the old step count was off
+// when the axis was trusted before (= steps lost since the last homing).
 bool homeAxis(Axis &a) {
   int i = axisIndex(a);
+  bool trusted = a.homed && !a.lost;
+  if (cfg.homeSg[i] >= 0.5f) {
+    a.homed = false;
+    if (!homeAxisStall(a)) return false;
+    float was = toUnits(a, a.mot.position());          // what the old count says the end is
+    a.mot.setPosition(toSteps(a, cfg.homeOff[i]));
+    float dir = cfg.homeDir[i] < 0 ? -1.0f : 1.0f;
+    int r = homeMove(a, -dir * max(0.5f, cfg.homeBack), cfg.homeSlow * 2, -1, millis());   // off the stop
+    if (r != 1) { con.reply("err home %s stopped", a.name); return false; }
+    a.lost = false; a.homed = true;
+    if (trusted) event("home %s: end stop felt, position %.2f mm (old count said %.2f: %.2f mm lost)", a.name,
+                       cfg.homeOff[i], was, was - cfg.homeOff[i]);
+    else event("home %s: end stop felt, position %.2f mm", a.name, cfg.homeOff[i]);
+    return true;
+  }
   float dir = cfg.homeDir[i] < 0 ? -1.0f : 1.0f;
   float back = max(0.5f, cfg.homeBack);
   uint32_t t0 = millis();
@@ -660,9 +745,12 @@ bool homeAxis(Axis &a) {
     con.reply("err home %s %s", a.name, r == -2 ? "stopped" : "timeout");  // 0 = switch not found: also "timeout"
     return false;
   }
+  float was = toUnits(a, a.mot.position());            // where the old count puts the switch point
   a.mot.setPosition(toSteps(a, cfg.homeOff[i]));
   a.lost = false; a.homed = true;
-  event("home %s: switch found, position %.2f mm", a.name, cfg.homeOff[i]);
+  if (trusted) event("home %s: switch found, position %.2f mm (old count said %.2f: %.2f mm lost)", a.name,
+                     cfg.homeOff[i], was, was - cfg.homeOff[i]);
+  else event("home %s: switch found, position %.2f mm", a.name, cfg.homeOff[i]);
   return true;
 }
 
@@ -720,6 +808,11 @@ const Param PARAMS[] = {
   {"magkick", &cfg.magKickMs, 0, 2000, "magnet full power at switch-on, ms"},
   {"magmax", &cfg.magMaxS, 0, 600, "magnet on-time guard, s (0 = off)"},
   {"magv", &cfg.magV, 0, 25, "magnet rated volts on the battery (hold scaled to it), 0 = no scaling"},
+  {"xhomesg", &cfg.homeSg[0], 0, 1, "X homes on: 0 = switch, 1 = end stop felt by the load reading"},
+  {"yhomesg", &cfg.homeSg[1], 0, 1, "Y homes on: 0 = switch, 1 = end stop felt by the load reading"},
+  {"homesgspd", &cfg.homeSgSpd, 10, 100, "end-stop homing speed, mm/s (the load reading needs speed)"},
+  {"homesgcur", &cfg.homeSgCur, 20, 100, "motor current during end-stop homing, % (gentler bump)"},
+  {"homesgpct", &cfg.homeSgPct, 10, 90, "end stop = load below this % of the normal (higher = trips sooner)"},
   {"batlow", &cfg.batLow, 0, 25, "battery low warning, V (0 = off)"},
   {"batstop", &cfg.batStop, 0, 25, "battery stop, V (0 = off)"},
   {"wristturn", &cfg.wristTurn, 0, 3600, "wrist may go this far either side of the mark, deg (0 = no limit)"},
@@ -739,6 +832,7 @@ void setCmd() {
     }
     float v = constrain(con.argFloat(2), p.lo, p.hi);
     if (p.v == &cfg.homeDir[0] || p.v == &cfg.homeDir[1]) v = v < 0 ? -1.0f : 1.0f;
+    if (p.v == &cfg.homeSg[0] || p.v == &cfg.homeSg[1]) v = v >= 0.5f ? 1.0f : 0.0f;
     *p.v = v;
     con.reply("ok set %s %g", p.name, v);
     return;

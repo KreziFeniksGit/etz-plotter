@@ -45,6 +45,15 @@ X is stopped by the orange plastic stopper in the rail end (keeps the block from
 block (z 139..149) passes UNDER the X idler end cap (bottom z 150), so the cap is not a hard stop: do not just
 remove the stopper - the block could run off the rail and lose its balls.
 
+**Homing without switches (firmware 2 Dec, only compiled):** the motor feels the end stop through its load reading.
+1. `tune y` first and read the "load normal" numbers: they must be well above 20 at 40 mm/s (3200 steps/s). X read 0
+   on 2 Dec: if `tune x` shows ~0 too, X cannot home this way (check `reg x`: GCONF bit 2 must be 0 = StealthChop).
+2. `set yhomesg 1`, `set yhome -1`, Y in the middle, `home y`. Pass: it bumps the idler end once, gently, and the
+   event shows `load normal n, at the stop m` with m well under n. Repeat 5 times: `(... mm lost)` must stay
+   within 0.3 mm. Too eager (stops in the middle): `set homesgpct 35`; does not stop: `set homesgpct 65`; too hard a
+   bump: `set homesgcur 45`. Then the same for X (its stop is the orange plastic stopper). `save`.
+3. Then in `machine_cal.json` `"home_at_start": true` again: run.py homes at every Start.
+
 ## 4. Steps per mm
 1. `home all`, mark the carriage on the profile, `gomm y 200`, measure the real distance D with a ruler.
    [`steps_per_mm_y`] = 80 x 200 / D. Same for X with 120 mm. Expect 80 +- 1.

@@ -93,6 +93,9 @@ The whole device is modelled in FreeCAD (Python scripts), checked and exported:
    map measured from every grid dot with the real scale / X-Y angle, `machine.AffineTransform`), `home_at_start`
    (false = no switches, zero by hand) and an optional check scan after the last move (top colour per goal cell,
    reported, not fixed). Tested on the twin only; the BoomCamera glue only with a stub (no camera, no board).
+   Also 2 Dec: firmware homing on the end stop without switches (`set xhomesg 1`, StallGuard load drop; only
+   compiled), every homing reports steps lost since the last one; boom_cam waits until the picture stops shaking
+   (frame difference) instead of a fixed 0.4 s (tested on a shaken real photo).
 5. Organisers: is a self-designed PCB with plug-in TMC2209 allowed; V pin of connectors A and B.
 6. PCB v1.0 routed (`pcb/`): before ordering, Egor sends photos of the ESP32 board, TMC2209, Mini560 Pro, BSS138 module, motor plugs; fix pinouts, re-route, order from JLCPCB.
 7. Not modelled: magnet leads (loose coil, they turn with the wrist). VERIFY which side the 17HS4023S connector is on (modelled on +x) and where the servo lead leaves its case.
