@@ -43,6 +43,8 @@ Before anything: practise the whole run on the digital twin (`python laptop/run.
   write 70 % of them into [`speed_x`, `accel_x`, ...] and `save`.
 
 ## 6. Servo lift
+0. Before the boards: the servo alone with `bench/servo_test` (type an angle, see its README for wiring). Does it
+   follow 0 / 90 / 180? Does it buzz at the ends (then narrow `cal`)? Note the pulses.
 1. `servo 1500`: arms level? Measure the magnet face height above the table: should be about 22.5 mm.
 2. Find the pulse for face height 5 mm (touching a single checker: 5 mm) and for 40 mm: `servo 1300`, `servo 1700`...
    With us5, us40: [`servo_us_per_deg`] = |us40 - us5| / 25.2, [`servo_sign`] = +1 if us40 > us5 else -1,

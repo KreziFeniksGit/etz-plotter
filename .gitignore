@@ -17,6 +17,8 @@ pcb/**/*.lck
 pcb/**/.history/
 firmware/.pio/
 firmware/.vscode/
+bench/*/.pio/
+bench/*/.vscode/
 laptop/.venv/
 laptop/snapshots/
 laptop/__pycache__/
