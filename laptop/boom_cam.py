@@ -1,0 +1,536 @@
+"""
+Boom camera app (2 Dec): the camera glued on the X idler bracket looks down at the whole width of the field and rides
+with the Y carriage; X moves do not move it. The wrist hides the bottom of every picture, so only the clear band
+above it is used. One window shows the camera; you type in the terminal. Firmware commands (servo 20, linemm 50 100,
+mag on, ...) go straight to the board, plus:
+  look      photo now: dots and marks found, saved to laptop/out/bcam_look.png
+  calib     lens + camera motion. Needs the empty sheet (no checkers) on the table and the axes zeroed.
+            X goes to 0, Y sweeps the whole travel (about 15 photos) and the printed grid dots are measured.
+  offset    camera to magnet, with motor moves. First: clear the sheet, `mag on` and stick ONE checker on the magnet.
+            The plotter puts it down at 4 places, finds each with the camera and picks it up again; at the end it
+            leaves it at the last place. Prints the real steps/mm of X and Y and the angle between the axes.
+  scan      one sweep along Y: finds the sheet (where it lies, how it is turned) and every checker / code on it.
+            Pictures: laptop/out/scan_mosaic.png, laptop/out/scan_map.png
+  goto Д1   magnet over a cell (or `goto 56 84` = field mm), at carry height: to check by eye
+  quit
+calib and offset are saved in laptop/machine_cal.json (bcam_*): once, again if the camera or the lens moves.
+Run:   laptop\\.venv\\Scripts\\python laptop\\boom_cam.py COM5 [camera number, default 0]
+       laptop\\.venv\\Scripts\\python laptop\\boom_cam.py --test      (checks the picture part on a real photo)
+Close the PlatformIO serial monitor first: only one program can use the port.
+Not yet: stack heights (the top of a stack looks shifted away from the camera's centre, up to ~15 mm for 5 high at the
+picture edge: positions of stacks are not corrected), checker angles. Only the picture part is tested (on a real
+photo); calib / offset / scan have NOT run on the plotter yet.
+"""
+import math, os, queue, sys, threading, time
+import numpy as np
+import cv2
+import field as F
+import machine as M
+import grid_dots as G
+from cam_app import App, merge_codes, draw_map
+from vision import Vision
+
+sys.stdout.reconfigure(encoding='utf-8')
+HERE = os.path.dirname(os.path.abspath(__file__))
+OUT = os.path.join(HERE, 'out')
+H_TABLE = M.CHECKER_H            # magnet face height that puts a held checker on the table
+MIN_DOTS = 6                     # a photo with fewer indexed dots uses the camera model instead of its own dots
+
+
+def h3(A):
+    """2x3 affine -> 3x3"""
+    return np.vstack([np.asarray(A, float).reshape(2, 3), [0, 0, 1]])
+
+def tr(d):
+    return np.array([[1, 0, d[0]], [0, 1, d[1]], [0, 0, 1]], float)
+
+def apply(H, pts):
+    return cv2.perspectiveTransform(np.array(pts, np.float64).reshape(-1, 1, 2), H).reshape(-1, 2)
+
+def fit_affine(src, dst):
+    """least squares 2x3 affine src -> dst and the largest error"""
+    src, dst = np.asarray(src, float), np.asarray(dst, float)
+    X = np.hstack([src, np.ones((len(src), 1))])
+    A = np.linalg.lstsq(X, dst, rcond=None)[0].T
+    err = np.hypot(*(X @ A.T - dst).T)
+    return A, float(err.max()), float(np.sqrt((err ** 2).mean()))
+
+
+class Photo:
+    """one picture and what was measured in it. Pixels are lens-corrected once the lens is known."""
+    def __init__(self, img, ay, app):
+        self.ay, self.raw = ay, img
+        self.lens = app.K is not None
+        self.img = cv2.undistort(img, app.K, app.dist, None, app.K) if self.lens else img
+        pts = G.find_dots(img)
+        self.dots = G.undistort_pts(pts, app.K, app.dist) if self.lens else pts
+        fix = (lambda p: G.undistort_pts(p, app.K, app.dist)) if self.lens else None
+        self.Hm, self.mark_seed = G.mark_guess(img, app.v.det, fix)
+        self.known = {}
+        self.H = None                    # px -> field mm from this photo's own dots
+
+    def index(self, guess=None, seed=None):
+        """match dots to cells: by a field mark in view, else by guess (field -> px) around seed (field mm)"""
+        if self.Hm is not None:
+            guess, seed = self.Hm, self.mark_seed
+        if guess is None:
+            return False
+        self.known = G.index_dots(self.dots, guess, seed)
+        if len(self.known) >= MIN_DOTS and len({c[0] for c in self.known}) > 1 and len({c[1] for c in self.known}) > 1:
+            src = np.float64([self.known[c] for c in self.known]); dst = np.float64([F.cell_centre(*c) for c in self.known])
+            self.H, _ = cv2.findHomography(src, dst)
+        return bool(self.known)
+
+    def pairs(self):
+        cells = sorted(self.known)
+        return np.float64([F.cell_centre(*c) for c in cells]), np.float64([self.known[c] for c in cells])
+
+
+class BoomApp(App):
+    def __init__(self, link, cap, cal=None, log=print, speed=1.0):
+        super().__init__(link, cap, cal, log, speed)
+        c = self.cal
+        self.K = np.array(c['bcam_K'], float).reshape(3, 3) if c.get('bcam_K') else None
+        self.dist = np.array(c['bcam_dist'], float) if c.get('bcam_dist') else None
+        self.G = np.array(c['bcam_G'], float).reshape(3, 3) if c.get('bcam_G') else None   # px -> axis mm at Y = 0
+        self.e = np.array(c.get('bcam_e', [0.0, 1.0]), float)                               # axis mm per Y mm (~ (0, 1))
+        self.band = c.get('bcam_band')                                                      # clear rows [v0, v1]
+        self.Tfa = None                    # field mm -> axis mm (2x3) for the sheet as it lies now
+        self.Hf = np.array(c['bcam_Hf'], float).reshape(3, 3) if c.get('bcam_Hf') else None   # calib sheet only
+        self.ef = np.array(c['bcam_ef'], float) if c.get('bcam_ef') else None
+        self.yref = c.get('bcam_yref', 0.0)
+
+    # ------------------------------------------------------------ board
+    def axis(self):
+        """axis positions (mm) now, from a fresh status line"""
+        t0 = time.time()
+        while time.time() - t0 < 3.0:
+            s = self.link.state
+            if s and self.link.state_time > t0 and not any(a['run'] for a in s['ax']):
+                break
+            time.sleep(0.01)
+        else:
+            raise RuntimeError('no fresh status from the board (is it connected?)')
+        ax = {a['n']: a for a in s['ax']}
+        return ax['x']['pos'] / self.cal['steps_per_mm_x'], ax['y']['pos'] / self.cal['steps_per_mm_y']
+
+    def servo(self, h):
+        return 'servo %d' % round(M.servo_us(h, self.cal))
+
+    def move(self, ax, ay, extra=()):
+        """carry height, then a straight line to axis (ax, ay) (clamped to the travel), then the extra queue lines"""
+        ax = min(max(ax, 0.0), self.cal['travel_x']); ay = min(max(ay, 0.0), self.cal['travel_y'])
+        self.run([self.servo(self.cal['h_carry']), 'linemm %.2f %.2f' % (ax, ay)] + list(extra))
+        time.sleep(0.4 / self.speed)                  # the boom stops shaking
+        return ax, ay
+
+    def photo(self):
+        ax, ay = self.axis()
+        return Photo(self.grab(), ay, self)
+
+    # ------------------------------------------------------------ camera model
+    def Gk(self, ay):
+        """px -> axis mm for a photo taken at Y = ay"""
+        return tr(ay * self.e) @ self.G
+
+    def clear(self, p):
+        """pixels in the clear band (above the wrist)"""
+        v0, v1 = self.band
+        return (p[:, 1] >= v0) & (p[:, 1] <= v1)
+
+    # ------------------------------------------------------------ commands
+    def look(self):
+        p = self.photo()
+        guess = seed = None
+        if self.Tfa is not None and self.G is not None:
+            guess = np.linalg.inv(self.Gk(p.ay)) @ h3(self.Tfa)           # field -> axis -> px
+            h, w = p.img.shape[:2]
+            seed = apply(np.linalg.inv(guess), [(w / 2, h / 3)])[0]
+        p.index(guess, seed)
+        self.log('look at Y %.1f: %d dots, %d matched to cells (%s), mark %s, lens %s' % (
+            p.ay, len(p.dots), len(p.known), ' '.join(sorted(F.cell_name(c) for c in p.known)) or '-',
+            'in view' if p.Hm is not None else 'not in view', 'corrected' if p.lens else 'not calibrated'))
+        out = G.draw(p.img, p.dots, p.known)
+        if self.band:
+            cv2.line(out, (0, int(self.band[1])), (out.shape[1], int(self.band[1])), (0, 255, 255), 2)
+        os.makedirs(OUT, exist_ok=True); cv2.imwrite(os.path.join(OUT, 'bcam_look.png'), out)
+        self.log('picture: laptop/out/bcam_look.png')
+
+    def calib(self):
+        self.K = self.dist = None                     # measure the lens from scratch
+        ty = self.cal['travel_y']
+        bx = 0.0
+        # 1. find a field mark: the camera sees the whole width, so a sweep along Y meets mark 27 or 28
+        ym = None
+        for ay in np.arange(0.0, ty + 1.0, 40.0):
+            self.move(bx, ay)
+            p = self.photo()
+            if p.Hm is not None:
+                ym = p.ay; break
+        if ym is None:
+            raise RuntimeError('no field mark (27 / 28 / 29) seen along the whole Y travel: is the sheet under the camera?')
+        # 2. photos over the whole travel; each is matched to the grid from the mark or from its neighbour photo
+        ys = [ym, min(ty, ym + 10.0)] + list(np.arange(ym + 40.0, ty + 0.1, 30.0)) + list(np.arange(ym - 30.0, -0.1, -30.0))
+        if ys[-1] > 15.0:
+            ys.append(0.0)
+        if max(ys) < ty - 15.0:
+            ys.append(ty)
+        views, ef = [], None
+        for ay in ys:
+            self.move(bx, ay)
+            p = self.photo()
+            if p.Hm is None:
+                near = min(views, key=lambda q: abs(q.ay - p.ay))
+                d = (p.ay - near.ay) * (ef if ef is not None else np.zeros(2))
+                guess = np.linalg.inv(near.H) @ tr(-d)              # field -> px of this photo
+                h, w = p.img.shape[:2]
+                p.index(guess, apply(near.H, [(w / 2, h / 3)])[0] + d)
+            else:
+                p.index()
+            if p.H is None:
+                self.log('  Y %.0f: only %d dots matched, photo skipped' % (p.ay, len(p.known))); continue
+            views.append(p)
+            if len(views) >= 2:                                    # field mm the picture moves per Y mm
+                c = np.array([(q.img.shape[1] / 2, q.img.shape[0] / 3) for q in views[:1]])
+                fy = np.array([apply(q.H, c)[0] for q in views]); ay_ = np.array([q.ay for q in views])
+                A = np.vstack([ay_, np.ones_like(ay_)]).T
+                ef = np.linalg.lstsq(A, fy, rcond=None)[0][0]
+            self.log('  Y %.0f: %d dots' % (p.ay, len(p.known)))
+        if len(views) < 3:
+            raise RuntimeError('too few good photos (%d): is the sheet empty and lit?' % len(views))
+        # 3. lens from all photos, then the camera model: field = Hf(px) + (Y - yref) * ef
+        h, w = views[0].raw.shape[:2]
+        rms, self.K, self.dist = G.lens_fit([q.pairs() for q in views], (w, h))
+        U, Fm, Y = [], [], []
+        for q in views:
+            src, px = q.pairs()
+            U.append(G.undistort_pts(px, self.K, self.dist)); Fm.append(src); Y.append(np.full(len(src), q.ay))
+        U, Fm, Y = np.vstack(U), np.vstack(Fm), np.concatenate(Y)
+        yref = float(Y.mean())
+        for _ in range(6):                    # alternate: picture model with the motion fixed, then the motion
+            Hf, _ = cv2.findHomography(U, Fm - np.outer(Y - yref, ef))
+            ef = np.linalg.lstsq((Y - yref)[:, None], Fm - apply(Hf, U), rcond=None)[0][0]
+        Hf, _ = cv2.findHomography(U, Fm - np.outer(Y - yref, ef))
+        err = np.hypot(*(Fm - np.outer(Y - yref, ef) - apply(Hf, U)).T)
+        v1 = min(h, float(U[:, 1].max()) + 0.5 * F.CELL * self.px_mm(Hf, U))
+        self.band = [0.0, round(v1, 1)]
+        self.Hf, self.ef, self.yref = Hf, ef, yref
+        c = self.cal
+        c.update(bcam_K=[round(float(x), 4) for x in self.K.flatten()], bcam_dist=[round(float(x), 6) for x in self.dist.ravel()],
+                 bcam_band=self.band, bcam_size=[w, h], bcam_x=bx,
+                 bcam_Hf=[float(x) for x in Hf.flatten()], bcam_ef=[float(x) for x in ef], bcam_yref=yref)
+        M.save_cal(c)
+        self.log('calib: %d photos, %d dots; lens k1 %.3f k2 %.3f (%.2f px rms)' % (len(views), len(U), self.dist.ravel()[0],
+                                                                                  self.dist.ravel()[1], rms))
+        self.log('  camera model fits every dot within %.2f mm (rms %.2f); %.1f px/mm' % (err.max(), np.sqrt((err ** 2).mean()),
+                                                                                        self.px_mm(Hf, U)))
+        self.log('  the picture moves %.3f field mm per Y mm (1.000 = Y steps/mm right: real Y steps/mm %.2f)' % (
+            np.linalg.norm(ef), c['steps_per_mm_y'] / np.linalg.norm(ef)))
+        self.log('  clear band: picture rows 0..%.0f of %d (below = the wrist). Next: offset' % (v1, h))
+        self.move(bx, ym)
+
+    def px_mm(self, Hf, U):
+        c = U.mean(axis=0)
+        a = apply(Hf, [c, c + (10.0, 0.0)])
+        return 10.0 / np.linalg.norm(a[1] - a[0])
+
+    def find_disc(self, p, Hpf, expect=None):
+        """the one coloured checker in the clear band of photo p (Hpf: px -> field) -> field mm, or None"""
+        self.v.H = Hpf
+        h, w = p.img.shape[:2]
+        found = []
+        for col, X, Y, cell in self.v.checkers(p.img):
+            u, vv = self.v.to_image([(X, Y)])[0]
+            r = 14.0 * self.px_mm(Hpf, np.array([[u, vv]]))
+            if r <= u <= w - r and self.band[0] + r <= vv <= self.band[1] - r:
+                found.append((X, Y))
+        if not found:
+            return None
+        if len(found) > 1 and expect is None:
+            raise RuntimeError('%d checkers in view: leave only the one on the magnet' % len(found))
+        return min(found, key=lambda f: math.dist(f, expect)) if expect is not None else found[0]
+
+    def offset(self):
+        if self.Hf is None or self.K is None:
+            raise RuntimeError('run calib first')
+        tx, ty = self.cal['travel_x'], self.cal['travel_y']
+        bx = self.cal.get('bcam_x', 0.0)
+        drops = [(0.15 * tx, 0.25 * ty), (0.85 * tx, 0.25 * ty), (0.85 * tx, 0.75 * ty), (0.15 * tx, 0.75 * ty)]
+        up, down = self.servo(self.cal['h_carry']), self.servo(H_TABLE)
+        rel, grab = int(1000 * self.cal['mag_release']) + 200, int(1000 * self.cal['mag_grab']) + 300
+        pairs, dy = [], None
+        for i, (ax, ay) in enumerate(drops):
+            ax, ay = self.move(ax, ay, [down, 'wait 300', 'mag off', 'wait %d' % rel, up])
+            tries = ([dy] if dy is not None else []) + [0, 40, -40, 80, -80, 120, -120, 160, -160, 200, -200]
+            seen = None
+            for d in tries:
+                if not 0.0 <= ay + d <= ty:
+                    continue
+                self.move(bx, ay + d)
+                p = self.photo()
+                Hpf = tr(-(self.yref - p.ay) * self.ef) @ self.Hf   # the calib sheet has not moved
+                q = self.find_disc(p, Hpf)
+                if q is not None:
+                    seen, dy = q, d; break
+            if seen is None:
+                raise RuntimeError('the dropped checker was not found (drop %d at X %.0f Y %.0f). It is still there: '
+                                   'pick it up by hand' % (i + 1, ax, ay))
+            pairs.append((seen, (ax, ay)))
+            self.log('  drop %d: magnet at axis (%.1f, %.1f) -> checker at field (%.1f, %.1f) mm' % (i + 1, ax, ay, *seen))
+            last = i == len(drops) - 1
+            if not last:                                          # pick it up again: it lies exactly under the magnet
+                self.move(ax, ay, [down, 'wait 200', 'mag on', 'wait %d' % grab, up])
+        A, emax, erms = fit_affine([f for f, a in pairs], [a for f, a in pairs])   # field -> axis
+        self.Tfa = A
+        L = np.linalg.inv(A[:, :2])                                # axis mm -> field mm
+        sx, sy = np.linalg.norm(L[:, 0]), np.linalg.norm(L[:, 1])
+        ang = math.degrees(math.acos(np.dot(L[:, 0], L[:, 1]) / sx / sy))
+        cy = A[:, :2] @ self.ef                                    # camera motion per Y mm, in axis mm (~ (0, 1))
+        G0 = tr(-self.yref * cy) @ h3(A) @ self.Hf                 # px -> axis mm at Y = 0
+        self.G, self.e = G0, cy
+        self.cal.update(bcam_G=[float(x) for x in G0.flatten()], bcam_e=[float(x) for x in cy])
+        M.save_cal(self.cal)
+        self.log('offset: the 4 drops fit within %.2f mm (rms %.2f) (saved)' % (emax, erms))
+        self.log('  X: 1 mm commanded = %.3f mm real -> real X steps/mm %.2f (set %.2f)' % (sx, self.cal['steps_per_mm_x'] / sx,
+                                                                                           self.cal['steps_per_mm_x']))
+        self.log('  Y: 1 mm commanded = %.3f mm real -> real Y steps/mm %.2f (set %.2f)' % (sy, self.cal['steps_per_mm_y'] / sy,
+                                                                                           self.cal['steps_per_mm_y']))
+        self.log('  angle between the X and Y axes %.2f deg (90 = square)' % ang)
+        self.log('  camera moves with Y: %.3f, %.3f axis mm per Y mm (should be 0, 1)' % tuple(cy))
+        self.log('  the checker was left at the last drop place')
+
+    def sweep(self):
+        """photos along the whole Y travel, spaced by 3/4 of the clear band"""
+        if self.G is None or self.K is None:
+            raise RuntimeError('run calib and offset first')
+        bx = self.cal.get('bcam_x', 0.0)
+        w, h = self.cal['bcam_size']
+        a = apply(self.G, [(w / 2, self.band[0]), (w / 2, self.band[1])])
+        step = max(10.0, 0.75 * abs(a[1, 1] - a[0, 1]))
+        ty = self.cal['travel_y']
+        n = max(1, math.ceil(ty / step))
+        photos = []
+        for ay in np.linspace(0.0, ty, n + 1):
+            self.move(bx, ay)
+            photos.append(self.photo())
+        return photos
+
+    def locate(self, photos):
+        """match every photo's dots to the grid and fit field -> axis (where the sheet lies)"""
+        first = [p for p in photos if p.Hm is not None]
+        if first:
+            p = first[0]
+            p.index()
+            f, px = p.pairs()
+            ok = self.clear(px)
+            if ok.sum() >= 3:
+                self.Tfa, _, _ = fit_affine(f[ok], apply(self.Gk(p.ay), px[ok]))
+        if self.Tfa is None:
+            raise RuntimeError('no field mark seen and the sheet position is unknown: is the sheet under the camera?')
+        Fm, Ax = [], []
+        w, h = self.cal['bcam_size']
+        for p in photos:
+            guess = np.linalg.inv(self.Gk(p.ay)) @ h3(self.Tfa)                    # field -> axis -> px
+            seed = apply(np.linalg.inv(guess), [(w / 2, self.band[1] / 2)])[0]
+            if not p.known:
+                p.index(guess, seed)                    # (a photo with a mark in view uses the mark)
+            f, px = p.pairs()
+            if len(f):
+                ok = self.clear(px)
+                Fm.append(f[ok]); Ax.append(apply(self.Gk(p.ay), px[ok]))
+        Fm, Ax = np.vstack(Fm), np.vstack(Ax)
+        self.Tfa, emax, erms = fit_affine(Fm, Ax)
+        L = self.Tfa[:, :2]
+        turn = math.degrees(math.atan2(L[1, 0], L[0, 0]))
+        self.log('sheet: %d dots, fit within %.2f mm (rms %.2f); field X axis at %.2f deg to machine X; cell А0 at axis (%.1f, %.1f)' % (
+            len(Fm), emax, erms, turn, *(L @ F.cell_centre(0, 1) + self.Tfa[:, 2])))
+
+    def scan(self):
+        t0 = time.time()
+        photos = self.sweep()
+        self.locate(photos)
+        mosaic = best = Tv = None
+        codes = []
+        Tinv = np.linalg.inv(h3(self.Tfa))
+        for p in photos:
+            Hpf = p.H if p.H is not None else Tinv @ self.Gk(p.ay)                 # own dots, else the model
+            self.v.H = Hpf
+            codes += [(t, X, Y, cell) for t, X, Y, cell, _ in self.v.qrcodes(p.img)]
+            corners, ids, _ = self.v.det.detectMarkers(p.img)
+            if ids is not None:
+                for c, i in zip(corners, ids.flatten()):
+                    if int(i) not in F.MARK_IDS:
+                        X, Y = self.v.to_field([c.reshape(4, 2).mean(axis=0)])[0]
+                        codes.append(('aruco %d' % int(i), float(X), float(Y), F.cell_of(X, Y)))
+            top, Tv = self.v.topdown(p.img)
+            hh, ww = p.img.shape[:2]
+            yy, xx = np.mgrid[0:hh, 0:ww]
+            v0, v1 = self.band
+            wimg = np.minimum(np.minimum(xx, ww - 1 - xx), np.minimum(yy - v0, v1 - yy)).astype(np.float32) + 1.0
+            wimg[(yy < v0) | (yy > v1)] = 0.0
+            wtop = cv2.warpPerspective(wimg, Tv @ Hpf, (top.shape[1], top.shape[0]))
+            if mosaic is None:
+                mosaic, best = np.zeros_like(top), np.zeros(top.shape[:2], np.float32)
+            take = wtop > best
+            mosaic[take] = top[take]; best[take] = wtop[take]
+        self.mosaic = mosaic
+        self.v.H = np.linalg.inv(Tv)
+        self.found = [(X, Y, col, cell) for col, X, Y, cell in self.v.checkers(mosaic)]
+        self.codes = merge_codes(codes)
+        blind, r = [], int(13 * 2.5)
+        for cell in F.all_cells():
+            u, v = (Tv @ np.array([*F.cell_centre(*cell), 1.0]))[:2]
+            u, v = int(round(u)), int(round(v))
+            patch = best[max(0, v - r):v + r + 1, max(0, u - r):u + r + 1]
+            if patch.size == 0 or (patch <= 0).mean() > 0.02:
+                blind.append(F.cell_name(cell))
+        self.blind = blind
+        self.log('scan done in %.1f s (%d photos): %d checkers, %d codes' % (time.time() - t0, len(photos), len(self.found), len(self.codes)))
+        if blind:
+            self.log('NOT SEEN (outside the camera sweep): %s' % ' '.join(blind))
+        for X, Y, col, cell in sorted(self.found, key=lambda t: t[3] or (99, 99)):
+            ax, ay = self.Tfa[:, :2] @ (X, Y) + self.Tfa[:, 2]
+            self.log('  %-3s %-8s field (%.1f, %.1f) mm, axis (%.1f, %.1f)' % (F.cell_name(cell) if cell else '-', col, X, Y, ax, ay))
+        for t, X, Y, cell in self.codes:
+            self.log('  %-3s code %r' % (F.cell_name(cell) if cell else '-', t))
+        os.makedirs(OUT, exist_ok=True)
+        cv2.imwrite(os.path.join(OUT, 'scan_mosaic.png'), mosaic)
+        cv2.imwrite(os.path.join(OUT, 'scan_map.png'), draw_map(self.found, self.codes))
+        self.log('pictures: laptop/out/scan_mosaic.png, laptop/out/scan_map.png')
+
+    def goto(self, args):
+        if self.Tfa is None:
+            raise RuntimeError('scan first (the sheet position is not known)')
+        if len(args) == 1:
+            cell = F.parse_cell(args[0])
+            if cell is None:
+                raise RuntimeError('not a cell: %s' % args[0])
+            X, Y = F.cell_centre(*cell)
+        else:
+            X, Y = float(args[0]), float(args[1])
+        ax, ay = self.Tfa[:, :2] @ (X, Y) + self.Tfa[:, 2]
+        bx, by = self.move(ax, ay)
+        self.log('magnet over field (%.1f, %.1f) = axis (%.1f, %.1f)%s' % (X, Y, ax, ay,
+                 '' if (bx, by) == (ax, ay) else ' - OUT OF REACH, stopped at (%.1f, %.1f)' % (bx, by)))
+
+    def tops(self):
+        """for run.py: [(mx, my, colour, tag, levels, angle)] in machine mm (levels unknown from above: 1)"""
+        out = []
+        for X, Y, col, cell in self.found:
+            ax, ay = self.Tfa[:, :2] @ (X, Y) + self.Tfa[:, 2]
+            out.append((*M.axis_to_magnet(ax, ay, self.cal), col, '', 1, 0.0))
+        return out
+
+    def command(self, line):
+        c = line.strip().split()
+        if not c:
+            return
+        try:
+            if c[0] in ('look', 'calib', 'offset', 'scan'):
+                getattr(self, c[0])()
+            elif c[0] == 'goto':
+                self.goto(c[1:])
+            else:
+                self.link.send(line.strip())
+        except RuntimeError as e:
+            self.log('ERROR %s' % e)
+
+
+# ---------------------------------------------------------------- window + terminal
+def main():
+    from esp_link import EspLink, list_ports
+    args = [a for a in sys.argv[1:] if not a.startswith('-')]
+    if not args:
+        for d, desc in list_ports(): print(d, ' ', desc)
+        print('run again with the port, e.g.  python boom_cam.py COM5 0'); return
+    link = EspLink()
+    link.connect(args[0])
+    cap = cv2.VideoCapture(int(args[1]) if len(args) > 1 else 0, cv2.CAP_DSHOW)
+    cap.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*'MJPG'))
+    cap.set(cv2.CAP_PROP_FRAME_WIDTH, 1920); cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 1080)
+    if not cap.isOpened():
+        print('camera not found: try another number'); link.disconnect(); return
+    app = BoomApp(link, cap)
+    lines = queue.Queue()
+    def typing():
+        while True:
+            try:
+                lines.put(input())
+            except EOFError:
+                lines.put('quit'); return
+    threading.Thread(target=typing, daemon=True).start()
+    busy = threading.Event()
+    def worker(line):
+        busy.set()
+        try:
+            app.command(line)
+        finally:
+            busy.clear()
+    print(__doc__.split('Run:')[0])
+    warned = False
+    while True:
+        if not app.read_camera():
+            print('camera stopped'); break
+        if not busy.is_set():
+            app.pump()
+        img = app.frame.copy()
+        h, w = img.shape[:2]
+        if app.cal.get('bcam_size') and list(app.cal['bcam_size']) != [w, h] and not warned:
+            print('WARNING: the camera gives %d x %d, calib was made at %d x %d: run calib again' % (w, h, *app.cal['bcam_size']))
+            warned = True
+        if app.band:
+            cv2.line(img, (0, int(app.band[1])), (w, int(app.band[1])), (0, 255, 255), 2)
+        cv2.imshow('boom camera (type commands in the terminal)', cv2.resize(img, (960, 960 * h // w)))
+        if (cv2.waitKey(1) & 0xFF) == 27:
+            break
+        try:
+            line = lines.get_nowait()
+        except queue.Empty:
+            continue
+        if line.strip() in ('quit', 'q', 'exit'):
+            break
+        if busy.is_set():
+            print('busy - wait for the last command to finish'); continue
+        threading.Thread(target=worker, args=(line,), daemon=True).start()
+    link.disconnect()
+    cv2.destroyAllWindows()
+
+
+# ---------------------------------------------------------------- self-test on a real photo (no board)
+def self_test():
+    ok = True
+    def check(name, cond):
+        nonlocal ok
+        ok &= bool(cond)
+        print('  %-66s %s' % (name, 'ok' if cond else 'FAILED'))
+    img = cv2.imread(os.path.join(HERE, 'test_data', 'boom_photo_1.jpg'))
+    check('test photo loads', img is not None)
+    if img is None:
+        print('boom_cam self-test: FAIL'); return False
+    det = Vision().det
+    pts = G.find_dots(img)
+    Hm, seed = G.mark_guess(img, det)
+    check('mark 27 found (%s)' % (seed,), Hm is not None and seed == F.MARKS[27])
+    known = G.index_dots(pts, Hm, seed)
+    names = sorted(F.cell_name(c) for c in known)
+    want = {'А0', 'А1', 'А2', 'Б0', 'Б1', 'Б2', 'В0', 'В1', 'В2', 'Г1', 'Г2', 'Д2', 'Е0', 'Е1'}   # seen by eye (others under wires)
+    check('dots matched to the right cells (%d of %d)' % (len(want & set(names)), len(want)), set(names) == want)
+    cells = sorted(known)
+    f = np.float64([F.cell_centre(*c) for c in cells]); px = np.float64([known[c] for c in cells])
+    def worst(p):
+        H, _ = cv2.findHomography(p, f)
+        return np.hypot(*(apply(H, p) - f).T).max()
+    raw = worst(px)
+    rms, K, dist = G.lens_fit([(f, px)], img.shape[1::-1])
+    und = worst(G.undistort_pts(px, K, dist))
+    check('lens correction: worst dot %.2f mm -> %.2f mm (< 0.6)' % (raw, und), und < 0.6 and und < raw)
+    A, emax, _ = fit_affine([(0, 0), (10, 0), (0, 10), (10, 10)], [(5, 5), (5, 15), (-5, 5), (-5, 15)])
+    check('affine fit (a 90 deg turn exactly)', emax < 1e-9)
+    print('boom_cam self-test:', 'PASS' if ok else 'FAIL')
+    return ok
+
+
+if __name__ == '__main__':
+    if '--test' in sys.argv:
+        sys.exit(0 if self_test() else 1)
+    main()

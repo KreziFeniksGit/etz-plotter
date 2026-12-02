@@ -67,7 +67,7 @@ For new features, design choices and bought parts (not for small fixes, where th
 | `tolerance/` | 11 tolerance test coupons; `tolerance/README.md` = how to test |
 | `pcb/` | 3 split single-sided hand-routed boards (`build_drivers.py`, `build_power.py`, `build_controller.py`), see `pcb/split_boards.md`; `docs/pcb_guide.md` |
 | `firmware/` | ESP32-S3 firmware, own libs in `firmware/lib/`; commands in `firmware/README.md` |
-| `laptop/` | `field.py` (official field), `machine.py`, `twin.py`, `tasks.py`, `route_planner.py`, `run.py`, `esp_dashboard.py`, `esp_link.py`, vision |
+| `laptop/` | `field.py` (official field), `machine.py`, `twin.py`, `tasks.py`, `route_planner.py`, `run.py`, `esp_dashboard.py`, `esp_link.py`, vision, `boom_cam.py` (camera on the X idler bracket: calib / offset / scan) |
 | `docs/` | `status.md`, `bringup.md`, `competition.md`, `ideas.md`, `design_rules.md`, `history/` (old SCARA design etc., history only) |
 | `vendor/` | Real STEP models of bought parts (Egor's downloads), swapped in by `world(detail=True)` |
 | `components.csv`, `wiring.md` | Every bought component and why; power, pin map, harnesses, driver currents |

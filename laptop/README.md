@@ -7,14 +7,26 @@ open wire), the watchdog, and has buttons: turns, zero, on / off (free), reverse
 command line and a log. `esp_link.py` = the connection (no board reset on connect, status stream, ping every 0.4 s:
 the firmware stops the motors if the laptop goes silent for 1.5 s).
 
-## Camera app (`cam_app.py`, 2 Dec)
+## Boom camera app (`boom_cam.py`, 2 Dec) - the one in use
+The camera is glued on the X idler bracket: it sees the whole field width and rides with Y; the wrist hides the
+bottom of each picture. `laptop\.venv\Scripts\python laptop\boom_cam.py COM5 0` (port, camera index 0).
+1. `calib` (empty sheet, axes zeroed): X to 0, Y sweeps the travel; the printed grid dots (`grid_dots.py`) give the
+   lens distortion, the camera model, the clear band above the wrist and a check of Y steps/mm.
+2. `offset`: `mag on`, stick one checker on the magnet, then `offset`. The plotter drops it at 4 places, finds it with
+   the camera, picks it up again: camera-to-magnet, real X / Y steps/mm and the X-Y angle. Saved (`bcam_*`).
+3. `scan`: one Y sweep -> where the sheet lies, every checker / code, `out/scan_mosaic.png`, `out/scan_map.png`.
+4. `goto Д1`: magnet over a cell, to check by eye. `look`: a photo with the matched dots (`out/bcam_look.png`).
+`--test` checks the picture part on a real photo (`test_data/boom_photo_1.jpg`): dots, cells, lens. **calib / offset /
+scan have not run on the plotter yet.** Stack tops are not corrected for parallax (up to ~15 mm at the picture edge).
+
+## Wrist camera app (`cam_app.py`, 2 Dec; not used since the camera moved to the boom)
 `laptop\.venv\Scripts\python laptop\cam_app.py COM5 1` (port, camera index; `--demo` = twin + simulated camera,
 `--test` = self-test). A live camera window and a terminal. Type `calib` (camera scale/turn from two 15 mm moves),
 `offset` (checker centred under the magnet -> camera-to-magnet offset), `find` (marks 27/28/29 -> where the sheet
 lies), `scan` (photo grid -> mosaic `out/scan_mosaic.png`, checker map `out/scan_map.png`, and a NOT SEEN list of
 cells the camera cannot get over), `detect`, `look`. Other lines go straight to the ESP32 (serial-monitor style).
 Results go to `machine_cal.json` (`cam_A`). **Tested only on the simulator** (camera on the wrist shelf, as modelled);
-the real camera is moving to the boom (see `docs/status.md` item 4), which needs a new calib/scan mode.
+the real camera moved to the boom: use `boom_cam.py`.
 
 ## Vision (OpenCV)
 

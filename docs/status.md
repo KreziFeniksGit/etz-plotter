@@ -85,6 +85,10 @@ The whole device is modelled in FreeCAD (Python scripts), checked and exported:
    ~250 mm across x if HFOV is 72 deg (needed: cells + marks x 395..590 plus sheet tolerance, ~235 mm), so 2-3 photos
    cover the field. Risks: HFOV unmeasured; the wrist module hangs between camera and field (take photos at several Y,
    each spot seen from one where the wrist is not over it); stack parallax up to ~17 mm at the picture edge.
+   **Done (2 Dec): camera glued on top of the X idler bracket**; first photo: whole width, ~8 px/mm, wrist hides the
+   bottom third. App `laptop/boom_cam.py` (calib from the printed grid dots, offset by dropping and re-finding a
+   checker, scan by one Y sweep): picture part tested on the real photo, motor parts not yet run. Open: stack parallax,
+   the wrist part in CAD (camera now on the idler bracket, not the wrist shelf).
 5. Organisers: is a self-designed PCB with plug-in TMC2209 allowed; V pin of connectors A and B.
 6. PCB v1.0 routed (`pcb/`): before ordering, Egor sends photos of the ESP32 board, TMC2209, Mini560 Pro, BSS138 module, motor plugs; fix pinouts, re-route, order from JLCPCB.
 7. Not modelled: magnet leads (loose coil, they turn with the wrist). VERIFY which side the 17HS4023S connector is on (modelled on +x) and where the servo lead leaves its case.

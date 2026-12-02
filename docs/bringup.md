@@ -88,8 +88,13 @@ remove the stopper - the block could run off the rail and lose its balls.
 - Before every power-on set the wrist to its mark by hand (no home sensor). `wrist 0` must then point it at the mark.
 
 ## 9. Camera (after the camera is chosen)
-- Camera app (2 Dec): `python laptop/cam_app.py COM5 1`, then `calib` -> `offset` -> `find` -> `scan`
-  (`laptop/README.md`). Written for the wrist camera; the boom camera needs a new mode (status item 4).
+- **Boom camera (2 Dec, glued on the X idler bracket):** `python laptop/boom_cam.py COM5 0`, then `calib` (empty
+  sheet) -> `offset` (one checker on the magnet) -> `scan` -> `goto Д1` etc. (`laptop/README.md`). Note what calib and
+  offset print: real X / Y steps/mm, the X-Y angle, how well the dots fit. Pass: `goto` puts the magnet within 1 mm of
+  the cell centres all over the field. Not yet run on the plotter.
+- First photo (2 Dec): the whole field width in one picture (~8 px/mm), the wrist hides the bottom third; lens
+  correction from the grid dots brings the worst dot from 1.5 to 0.33 mm. Mark 27 has only ~13 mm spare at the
+  picture edge (a sheet pushed 5 mm and turned 3 deg may lose it; the dots still locate the sheet).
 - Intrinsics: print a chessboard, 15 photos, OpenCV calibrateCamera (script to be written).
 - Camera -> magnet offset: put a checker under the magnet, move the camera over it, read its position in the image;
   the difference = the offset (to be added to machine.py).
