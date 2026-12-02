@@ -102,6 +102,12 @@ remove the stopper - the block could run off the rail and lose its balls.
   field mm per mm (Y steps/mm 79.75 IF the print is to scale: measure mark 27 -> 28 = 224 mm). With X at 0 the wrist
   only hides the bottom-left corner (not a strip): calib now masks the still part of the picture. At Y 0 / 70 the
   dots next to the mark did not match (mark in the bent picture corner): matching now runs on lens-corrected photos.
+  **Third calib (2 Dec):** photos matched one cell off (6 of 6 rejected): the grid repeats every 28 mm, so a guess one
+  cell off matches as many dots, and the photo-to-photo chain carried the slip on. Fixed: photos with a mark are
+  matched by the mark alone (a line of dots now extends the grid the right way round: the picture is mirrored), the Y
+  motion is measured from the marks 27 and 28, and every other photo is matched from the nearest mark photo. Replayed
+  on Egor's saved photos: all 10 good photos fit within 0.8 mm; Y motion 1.009 field mm per mm; the wrist mask hides
+  10 % (the yellow plate, bottom left). Three of the photos are now a self-test (`test_data/sweep_y*`).
 - First photo (2 Dec): the whole field width in one picture (~8 px/mm), the wrist hides the bottom third; lens
   correction from the grid dots brings the worst dot from 1.5 to 0.33 mm. Mark 27 has only ~13 mm spare at the
   picture edge (a sheet pushed 5 mm and turned 3 deg may lose it; the dots still locate the sheet).

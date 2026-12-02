@@ -68,6 +68,22 @@ def _apply(H, pts):
     return p.reshape(-1, 2)
 
 
+def similarity(src, dst, mirror=False):
+    """3x3 turn + scale + shift (+ mirror), least squares, src -> dst (works for points in one line too);
+    None if degenerate. mirror: the picture shows the sheet mirrored (take it from a guess: det < 0)."""
+    s = src[:, 0] + 1j * src[:, 1]; d = dst[:, 0] + 1j * dst[:, 1]
+    if mirror:
+        s = np.conj(s)
+    sc, dc = s - s.mean(), d - d.mean()
+    den = (np.abs(sc) ** 2).sum()
+    if den < 1e-9:
+        return None
+    a = (np.conj(sc) * dc).sum() / den
+    t = d.mean() - a * s.mean()
+    H = np.array([[a.real, -a.imag, t.real], [a.imag, a.real, t.imag], [0, 0, 1]])
+    return H @ np.diag([1.0, -1.0, 1.0]) if mirror else H
+
+
 def index_dots(pts, guess, seed, tol=0.33):
     """Match dots to cells. guess: 3x3 homography field mm -> px (rough: an ArUco mark, or the camera model);
     seed: field point (mm) where the guess is good. Dots within 1.6 cells of the seed are matched by the guess; then
@@ -88,7 +104,10 @@ def index_dots(pts, guess, seed, tol=0.33):
             return True
         return False
 
-    step = np.linalg.norm(_apply(guess, [seed])[0] - _apply(guess, [(seed[0] + F.CELL, seed[1])])[0])
+    p0, px_, py_ = _apply(guess, [seed, (seed[0] + F.CELL, seed[1]), (seed[0], seed[1] + F.CELL)])
+    step = np.linalg.norm(px_ - p0)
+    ex, ey = px_ - p0, py_ - p0
+    mirror = ex[0] * ey[1] - ex[1] * ey[0] < 0            # the picture shows the sheet mirrored
     near = sorted(DOT_CELLS, key=lambda c: np.hypot(*np.subtract(F.cell_centre(*c), seed)))
     for c in near:
         if np.hypot(*np.subtract(F.cell_centre(*c), seed)) > 1.6 * F.CELL:
@@ -103,12 +122,14 @@ def index_dots(pts, guess, seed, tol=0.33):
                 continue
             nb = sorted(known, key=lambda q: (q[0] - c[0]) ** 2 + (q[1] - c[1]) ** 2)[:9]
             src = np.float64([F.cell_centre(*q) for q in nb]); dst = np.float64([known[q] for q in nb])
-            spread = len({q[0] for q in nb}) > 1 and len({q[1] for q in nb}) > 1
+            sv = np.linalg.svd(src - src.mean(axis=0), compute_uv=False)
+            spread = len(nb) >= 6 and sv[1] > 0.45 * sv[0]          # spread in both directions, not a line + 1
+            Hl = None
             if len(nb) >= 5 and spread:
                 Hl, _ = cv2.findHomography(src, dst)
-            else:                                    # few neighbours: the guess, moved onto them
-                Hl = None
-            if Hl is None:
+            elif len(nb) >= 2:                       # few or in one line: turn + scale + shift from them
+                Hl = similarity(src, dst, mirror)
+            if Hl is None:                           # one neighbour: the guess, moved onto it
                 off = (dst - _apply(guess, src)).mean(axis=0)
                 pred = _apply(guess, [F.cell_centre(*c)])[0] + off
                 st = step

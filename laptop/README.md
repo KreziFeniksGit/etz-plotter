@@ -13,7 +13,8 @@ bottom of each picture. `laptop\.venv\Scripts\python laptop\boom_cam.py COM5 0` 
 1. `calib` (empty sheet, axes zeroed): X to 0, Y sweeps the travel; the printed grid dots (`grid_dots.py`) give the
    lens distortion, the camera model (one per Y position), a check of Y steps/mm, and the mask of what the wrist
    hides (`bcam_mask.png`: the part of the picture that never changes while the sheet slides past). Photos (raw and
-   with the matched dots) in `out/calib/`.
+   with the matched dots) in `out/calib/`. `boom_cam.py --replay` redoes the calib maths from those saved photos
+   (no board, nothing moves) and saves the result like `calib` does.
 2. `offset`: `mag on`, stick one checker on the magnet, then `offset`. The plotter drops it at 4 places, finds it with
    the camera, picks it up again: camera-to-magnet, real X / Y steps/mm and the X-Y angle. Saved (`bcam_*`).
 3. `scan`: one Y sweep -> where the sheet lies, every checker / code, `out/scan_mosaic.png`, `out/scan_map.png`.

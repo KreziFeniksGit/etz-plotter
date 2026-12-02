@@ -95,6 +95,42 @@ class Photo:
         return np.float64([F.cell_centre(*c) for c in cells]), px
 
 
+def index_sweep(shots, ef_saved=None, log=print):
+    """Match the dots of a Y sweep (photos at different Y) to cells. A photo with a field mark in view is matched
+    by its mark alone (absolute); the Y motion (field mm per Y mm) is measured from those; every other photo is
+    matched from the nearest mark photo, moved by the Y distance - never photo to photo: the grid repeats every
+    28 mm, so a one-cell slip would carry on unnoticed (2 Dec calib). Returns the Y motion ef."""
+    for p in shots:
+        p.known, p.H = {}, None
+    anchors = [p for p in shots if p.Hm is not None and p.index() and p.H is not None]
+    if not anchors:
+        raise RuntimeError('no photo with a field mark (27 / 28 / 29) matched its dots: is the sheet under the camera?')
+    h, w = shots[0].img.shape[:2]
+    c = np.array([[w / 2, h / 3]])
+    ys = np.array([q.ay for q in anchors])
+    if ys.max() - ys.min() >= 20.0:
+        fy = np.array([apply(q.H, c)[0] for q in anchors])
+        ef = np.linalg.lstsq(np.vstack([ys, np.ones_like(ys)]).T, fy, rcond=None)[0][0]
+        log('  Y motion from the marks: (%.3f, %.3f) field mm per Y mm' % tuple(ef))
+    elif ef_saved is not None:
+        ef = np.asarray(ef_saved, float)
+        log('  marks seen at one place only: Y motion from the last calib (%.3f, %.3f)' % tuple(ef))
+    else:
+        raise RuntimeError('a field mark was seen at one Y place only: cannot measure the Y motion')
+    for p in shots:
+        if any(p is a for a in anchors):
+            log('  Y %3.0f: %2d dots (by the mark)' % (p.ay, len(p.known)))
+            continue
+        near = min(anchors, key=lambda a: abs(a.ay - p.ay))
+        d = (p.ay - near.ay) * ef
+        p.index(np.linalg.inv(near.H) @ tr(-d), apply(near.H, c)[0] + d)      # field -> px of this photo
+        if p.H is None:
+            log('  Y %3.0f: %2d dots matched, photo not used (past the end of the sheet?)' % (p.ay, len(p.known)))
+        else:
+            log('  Y %3.0f: %2d dots (from the mark photo at Y %.0f)' % (p.ay, len(p.known), near.ay))
+    return ef
+
+
 class BoomApp(App):
     def __init__(self, link, cap, cal=None, log=print, speed=1.0):
         super().__init__(link, cap, cal, log, speed)
@@ -111,6 +147,7 @@ class BoomApp(App):
         self.yref = c.get('bcam_yref', 0.0)
         self.A = np.array(c['bcam_A'], float).reshape(2, 3) if c.get('bcam_A') else None   # calib sheet -> axis mm
         self.abort = None                  # bad event text: everything stopped, the command is aborted
+        self.cal_save = True               # False: a test replay, nothing is written
         m = cv2.imread(MASK_FILE, cv2.IMREAD_GRAYSCALE) if os.path.exists(MASK_FILE) else None
         self.mask = m > 127 if m is not None else None                                     # True = not hidden by the wrist
 
@@ -268,32 +305,22 @@ class BoomApp(App):
             ys.append(0.0)
         if max(ys) < ty - 15.0:
             ys.append(ty)
-        views, shots, ef = [], [], None
+        shots = []
         os.makedirs(os.path.join(OUT, 'calib'), exist_ok=True)
-        for ay in ys:
+        for ay in sorted(set(round(float(a), 1) for a in ys)):
             self.move(bx, ay)
             p = self.photo()
             shots.append(p)
-            guess = seed = None
-            if views:                                              # from the nearest good photo, moved by the Y step
-                near = min(views, key=lambda q: abs(q.ay - p.ay))
-                d = (p.ay - near.ay) * (ef if ef is not None else np.zeros(2))
-                guess = np.linalg.inv(near.H) @ tr(-d)              # field -> px of this photo
-                h, w = p.img.shape[:2]
-                seed = apply(near.H, [(w / 2, h / 3)])[0] + d
-            p.index(guess, seed)                                   # (and from a mark in view: the better one)
-            name = os.path.join(OUT, 'calib', 'y%03d' % round(p.ay))
-            cv2.imwrite(name + '_raw.jpg', p.raw, [cv2.IMWRITE_JPEG_QUALITY, 92])
-            cv2.imwrite(name + '.jpg', cv2.resize(G.draw(p.img, p.dots, p.known), (960, 540)))
-            if p.H is None:
-                self.log('  Y %.0f: only %d dots matched, photo skipped (past the end of the sheet?)' % (p.ay, len(p.known))); continue
-            views.append(p)
-            if len(views) >= 2:                                    # field mm the picture moves per Y mm
-                c = np.array([(q.img.shape[1] / 2, q.img.shape[0] / 3) for q in views[:1]])
-                fy = np.array([apply(q.H, c)[0] for q in views]); ay_ = np.array([q.ay for q in views])
-                A = np.vstack([ay_, np.ones_like(ay_)]).T
-                ef = np.linalg.lstsq(A, fy, rcond=None)[0][0]
-            self.log('  Y %.0f: %d dots' % (p.ay, len(p.known)))
+            cv2.imwrite(os.path.join(OUT, 'calib', 'y%03d_raw.jpg' % round(p.ay)), p.raw, [cv2.IMWRITE_JPEG_QUALITY, 92])
+        self.calib_from(shots, bx)
+        self.move(bx, ym)
+
+    def calib_from(self, shots, bx):
+        """the calib maths on a list of photos (also used to replay saved photos: --replay)"""
+        ef = index_sweep(shots, self.ef, self.log)
+        for p in shots:
+            cv2.imwrite(os.path.join(OUT, 'calib', 'y%03d.jpg' % round(p.ay)), cv2.resize(G.draw(p.img, p.dots, p.known), (960, 540)))
+        views = [p for p in shots if p.H is not None]
         if len(views) < 3:
             raise RuntimeError('too few good photos (%d): is the sheet empty and lit?' % len(views))
         # 3. lens from all photos, then a straight-line camera model: field = Hf(px) + (Y - yref) * ef
@@ -344,7 +371,8 @@ class BoomApp(App):
                 hide[lab == i] = 255                                 # big and at the picture edge = the wrist
         hide = cv2.dilate(hide, np.ones((9, 9), np.uint8))           # + ~2 mm round it
         self.mask = cv2.resize(hide, (w, h), interpolation=cv2.INTER_NEAREST) == 0      # True = clear
-        cv2.imwrite(MASK_FILE, (self.mask * 255).astype(np.uint8))
+        if self.cal_save:
+            cv2.imwrite(MASK_FILE, (self.mask * 255).astype(np.uint8))
         rows = self.mask[:, w // 4:3 * w // 4].mean(axis=1) > 0.5
         v = np.nonzero(rows)[0]
         self.band = [float(v.min()), float(v.max())]
@@ -356,7 +384,8 @@ class BoomApp(App):
                  bcam_band=self.band, bcam_size=[w, h], bcam_x=bx,
                  bcam_tab=[[float(a)] + [float(x) for x in H.flatten()] for a, H in tab],
                  bcam_ef=[float(x) for x in ef], bcam_yref=yref)
-        M.save_cal(c)
+        if self.cal_save:
+            M.save_cal(c)
         self.log('calib: %d photos (%d in the table), %d dots; lens k1 %.3f k2 %.3f (%.2f px rms); %.1f px/mm' % (
             len(views), len(tab), len(U), self.dist.ravel()[0], self.dist.ravel()[1], rms, self.px_mm(Hf, U)))
         self.log('  the picture moves %.3f field mm per Y mm (1.000 = Y steps/mm right: real Y steps/mm %.2f, '
@@ -364,7 +393,6 @@ class BoomApp(App):
                      np.linalg.norm(ef), c['steps_per_mm_y'] / np.linalg.norm(ef)))
         self.log('  the wrist hides %.0f %% of the picture (mask: laptop/bcam_mask.png, white = used). Photos: '
                  'laptop/out/calib/. Next: offset' % (100.0 * (1.0 - self.mask.mean())))
-        self.move(bx, ym)
 
     def px_mm(self, Hf, U):
         c = U.mean(axis=0)
@@ -630,6 +658,22 @@ def main():
     cv2.destroyAllWindows()
 
 
+def replay(folder, save=True):
+    """calib again from saved raw photos (laptop/out/calib/y###_raw.jpg), no board: same maths as `calib`"""
+    import glob, re
+    files = sorted(glob.glob(os.path.join(folder, '*y[0-9][0-9][0-9]_raw.jpg')))
+    if not files:
+        print('no y###_raw.jpg photos in', folder); return None
+    app = BoomApp(None, None)
+    if not save:
+        app.cal_save = False
+    first = cv2.imread(files[0])
+    app.photo_size = first.shape[:2]
+    shots = [Photo(cv2.imread(f), float(re.findall(r'y(\d+)_raw', os.path.basename(f))[0]), app) for f in files]
+    app.calib_from(shots, app.cal.get('bcam_x', 0.0))
+    return app
+
+
 # ---------------------------------------------------------------- self-test on a real photo (no board)
 def self_test():
     ok = True
@@ -658,6 +702,21 @@ def self_test():
     rms, K, dist = G.lens_fit([(f, px)], img.shape[1::-1])
     und = worst(G.undistort_pts(px, K, dist))
     check('lens correction: worst dot %.2f mm -> %.2f mm (< 0.6)' % (raw, und), und < 0.6 and und < raw)
+    # three real calib photos (2 Dec): Y 70 and 220 have a mark, Y 130 must be matched from them without a slip
+    lines = []
+    app = BoomApp(None, None, cal=dict(M.DEFAULTS), log=lines.append)
+    app.cal_save = False
+    app.photo_size = img.shape[:2]
+    import glob, re
+    files = sorted(glob.glob(os.path.join(HERE, 'test_data', 'sweep_y*_raw.jpg')))
+    shots = [Photo(cv2.imread(f), float(re.findall(r'y(\d+)_raw', f)[0]), app) for f in files]
+    app.calib_from(shots, 0.0)
+    mid = [s for s in shots if s.ay == 130.0][0]
+    check('sweep: the photo between the marks matched (%d dots, %s..%s)' % (len(mid.known), min(F.cell_name(c) for c in mid.known),
+          max(F.cell_name(c) for c in mid.known)), len(mid.known) >= 15 and {2, 3, 4} <= {c[0] for c in mid.known} <= {1, 2, 3, 4, 5})
+    err = max(float(l.split()[4]) for l in lines if l.split() and l.split()[0].isdigit())
+    check('sweep: every photo fits the straight-line camera model within 1 mm (%.2f)' % err, err < 1.0)
+    check('sweep: wrist mask hides 3..25 %% of the picture (%.0f)' % (100 * (1 - app.mask.mean())), 0.03 < 1 - app.mask.mean() < 0.25)
     A, emax, _ = fit_affine([(0, 0), (10, 0), (0, 10), (10, 10)], [(5, 5), (5, 15), (-5, 5), (-5, 15)])
     check('affine fit (a 90 deg turn exactly)', emax < 1e-9)
     print('boom_cam self-test:', 'PASS' if ok else 'FAIL')
@@ -667,4 +726,8 @@ def self_test():
 if __name__ == '__main__':
     if '--test' in sys.argv:
         sys.exit(0 if self_test() else 1)
+    if '--replay' in sys.argv:            # calib again from the saved photos: --replay [folder] [--nosave]
+        rest = [a for a in sys.argv[1:] if not a.startswith('-')]
+        replay(rest[0] if rest else os.path.join(OUT, 'calib'), save='--nosave' not in sys.argv)
+        sys.exit(0)
     main()
