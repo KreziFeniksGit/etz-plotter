@@ -109,7 +109,7 @@ ALLOWED = [
     ('y_belt_gt2', 'y_belt_spacer'), ('y_belt_gt2', 'y_belt_clamp'), ('x_belt_gt2', 'wm_x_belt_riser'), ('x_belt_gt2', 'wm_x_belt_clamp'),
     ('y_motor_shaft', 'y_pulley_gt2_20t'), ('x_motor_shaft', 'x_pulley_gt2_20t'), ('y_belt_gt2', 'y_pulley_gt2_20t'),
     ('y_belt_gt2', 'y_idler_gt2_20t'), ('x_belt_gt2', 'x_pulley_gt2_20t'), ('x_belt_gt2', 'x_idler_gt2_20t'),
-    ('wm_mgn12h_block', 'x_rail_mgn12_250'), ('y_block_mgn12h', 'y_rail_mgn12_400'),
+    ('wm_mgn12h_block', 'x_rail_mgn12_255'), ('y_block_mgn12h', 'y_rail_mgn12_400'),
     ('x_home_switch_d2f', 'wm_wrist_carriage'), ('y_home_switch_d2f', 'y_carriage'),
     ('battery_strap', 'battery_4s_2200'), ('battery_strap', 'battery_tray'), ('cable_chain_y', 'y_carriage'), ('cable_chain_y', 'y_chain_guide'), ('cable_chain_x', 'wm_chain_post'), ('cable_chain_x', 'boom_2020'), ('cable_chain', 'cable_'),
     ('wm_zip_', 'cable_'), ('zip_tie_', 'cable_'), ('cable_wrist_', 'cable_wrist_'), ('cable_wrist_stepper', 'wm_nema17p'), ('cable_wrist_servo', 'wm_servo_case'),

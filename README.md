@@ -58,7 +58,7 @@ beam bolt heads sunk 2 mm; all wood screws shortened so they bite 4..6 mm and no
 gmsh + CalculiX from FreeCAD): every part now moves its pulley or idler <= 0.04 mm and tilts it <= 0.11 deg under 50 N of belt pull.
 - **x_motor_mount:** 6 mm plate, top and bottom flanges, each arm also bolted (M5) to the post's -x face: pulley tilt 0.20 -> 0.025 deg.
 - **y_motor_mount:** 6 mm plate, base on both sides, 4 gussets, 4 fixed wood screws (no tension slots any more).
-- **x_idler_bracket** (the weakest part, 0.65 deg tilt -> 0.11): 12 mm end cap, a channel round an `x_idler_slider` pushed by an M3 screw in line with the axle.
+- **x_idler_bracket** (the weakest part, 0.65 deg tilt -> 0.11): 12 mm end cap, a channel round an `x_idler_slider` pushed by an M3 screw in line with the axle. Since v2.18 (Egor) a clamp wall on the boom's -y face holds it with 2 M3 into drop-in T-nuts (no tapped M5 in the boom end); v2.19 notch in the cap for the 255 mm rail.
 - **y_idler_bracket:** axle slot + `y_idler_slider` pushed by an M3 screw in a lug (3 mm travel).
 - **Open belts:** both ends clamp on the carriage (Y clamp 30 mm long with 3 screws, X clamp 42 mm with 3 screws), 6-9 teeth per end.
   Tension is set at the idler sliders; the motors never move.

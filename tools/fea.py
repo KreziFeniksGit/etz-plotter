@@ -199,8 +199,10 @@ def case_x_idler():
     ref = (F.XI_C[0], P0 + (F.XB_DY0 + F.XB_DY1) / 2, F.X_BELT_Z)
     return dict(
         build=F.x_idler_bracket,
-        fixed=lambda x, y, z: on(x, F.BOOM_X1) and near((y, z), (P0, F.X_BELT_Z), 5.0),
-        normal=[(lambda x, y, z: on(x, F.BOOM_X1) and abs(y - P0) <= 10.05 and abs(z - F.X_BELT_Z) <= 10.05, 1)],
+        # v2.18: held by 2 M3 + T-nuts through the clamp wall on the boom's -y face; the belt pull presses the end cap on the boom end
+        fixed=lambda x, y, z: on(y, P0 - 10.0) and any(near((x, z), (bx, F.X_BELT_Z), 4.0) for bx in F.XI_CLAMP_BOLTS_X),
+        normal=[(lambda x, y, z: on(x, F.BOOM_X1) and abs(y - P0) <= 10.05 and abs(z - F.X_BELT_Z) <= 10.05, 1),
+                (lambda x, y, z: on(y, P0 - 10.0) and F.XI_CLAMP_X0 <= x <= F.BOOM_X1 and abs(z - F.X_BELT_Z) <= 10.05, 2)],
         rigid=F.x_idler_held,
         ref=ref,
         loads=[(ref, (-2 * T_BELT, 0.0, 0.0))])                         # motor at -x

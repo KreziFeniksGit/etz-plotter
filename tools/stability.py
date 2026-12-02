@@ -11,7 +11,7 @@ G = 9.81
 ACC = 2.0                      # m/s^2 design acceleration (100 mm/s reached in 50 ms)
 MASS_G = {                     # bought parts, grams (datasheet or typical)
     'y_beam_2020': 200, 'post_2020_130': 65, 'boom_2020_270': 135,          # 2020: 0.5 kg/m
-    'y_rail_mgn12_400': 260, 'x_rail_mgn12_250': 163,                         # 0.65 kg/m
+    'y_rail_mgn12_400': 260, 'x_rail_mgn12_255': 166,                         # 0.65 kg/m
     'y_block_mgn12h': 47, 'wm_mgn12h_block': 47,
     'y_motor_17HS16': 280, 'x_motor_17HS16': 280, 'wm_nema17p': 140, 'wm_nema17p_pilot': 0, 'wm_nema17p_shaft': 0,
     'wm_servo_case': 55, 'wm_servo_tabs': 0, 'wm_servo_spline': 0, 'wm_servo_horn': 8, 'wm_tof_board': 2,

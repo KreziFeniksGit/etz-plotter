@@ -276,7 +276,7 @@
       "straight 2.5 hex driver",
       "L hex key 2.5"
      ],
-     "spanner_hits": "{'foot_3', 'f_ymotor_bolt0_nut'}",
+     "spanner_hits": "{'f_ymotor_bolt0_nut', 'foot_3'}",
      "nut": {
       "path_free": true,
       "socket": true,
@@ -302,7 +302,7 @@
       "straight 2.5 hex driver",
       "L hex key 2.5"
      ],
-     "spanner_hits": "{'f_ymotor_bolt1_nut', 'f_ymotor_bolt2_nut', 'f_ymotor_bolt0_nut'}",
+     "spanner_hits": "{'f_ymotor_bolt1_nut', 'f_ymotor_bolt0_nut', 'f_ymotor_bolt2_nut'}",
      "nut": {
       "path_free": true,
       "socket": true,
@@ -425,7 +425,7 @@
       "straight 2.5 hex driver",
       "L hex key 2.5"
      ],
-     "spanner_hits": "{'foot_1', 'f_beam0_head'}",
+     "spanner_hits": "{'f_beam0_head', 'foot_1'}",
      "nut": {
       "path_free": true,
       "socket": true,
@@ -438,7 +438,7 @@
       "straight 2.5 hex driver",
       "L hex key 2.5"
      ],
-     "spanner_hits": "{'f_yidler_bolt0_nut', 'f_beam0_head'}",
+     "spanner_hits": "{'f_beam0_head', 'f_yidler_bolt0_nut'}",
      "nut": {
       "path_free": true,
       "socket": true,
@@ -523,7 +523,7 @@
       "straight 2 hex driver",
       "L hex key 2"
      ],
-     "spanner_hits": "{'y_idler_bracket', 'y_block_mgn12h'}",
+     "spanner_hits": "{'y_block_mgn12h', 'y_idler_bracket'}",
      "nut": {
       "path_free": true,
       "socket": true,
@@ -536,7 +536,7 @@
       "straight 2 hex driver",
       "L hex key 2"
      ],
-     "spanner_hits": "{'f_ychain0_nut', 'y_idler_bracket', 'y_block_mgn12h'}",
+     "spanner_hits": "{'y_block_mgn12h', 'f_ychain0_nut', 'y_idler_bracket'}",
      "nut": {
       "path_free": true,
       "socket": true,
@@ -724,7 +724,7 @@
   {
    "step": "2 X: X rail with its block",
    "parts": [
-    "x_rail_mgn12_250",
+    "x_rail_mgn12_255",
     "wm_mgn12h_block"
    ],
    "fasteners": {
@@ -964,6 +964,7 @@
       "straight 2.5 hex driver",
       "L hex key 2.5"
      ],
+     "spanner_hits": "{'x_idler_bracket'}",
      "nut": {
       "path_free": false,
       "socket": "x_idler_bracket",
@@ -984,21 +985,28 @@
    "step": "2 X: fit the X idler unit",
    "parts": [],
    "fasteners": {
-    "f_xidler_end": {
+    "f_xidler_clamp0": {
      "entry": null,
      "tool": [
-      "straight 4 hex driver",
-      "L hex key 4"
+      "straight 2.5 hex driver",
+      "L hex key 2.5"
+     ]
+    },
+    "f_xidler_clamp1": {
+     "entry": null,
+     "tool": [
+      "straight 2.5 hex driver",
+      "L hex key 2.5"
      ]
     }
    },
    "insert": [
     [
+     1.0,
      0.0,
-     0.0,
-     1.0
+     0.0
     ],
-    23.5
+    52.0
    ]
   },
   {
@@ -1114,7 +1122,7 @@
       "straight 2.5 hex driver",
       "L hex key 2.5"
      ],
-     "spanner_hits": "{'wm_chain_post', 'wm_f_xchain0_nut'}",
+     "spanner_hits": "{'wm_f_xchain0_nut', 'wm_chain_post'}",
      "nut": {
       "path_free": true,
       "socket": true,
@@ -1207,7 +1215,7 @@
       "straight 3 hex driver",
       "L hex key 3"
      ],
-     "spanner_hits": "{'wm_wrist_carriage', 'plywood_base', 'y_carriage'}",
+     "spanner_hits": "{'plywood_base', 'wm_wrist_carriage', 'y_carriage'}",
      "nut": {
       "path_free": true,
       "socket": true,
@@ -1481,7 +1489,6 @@
     "wm_f_cam0": {
      "entry": null,
      "tool": [
-      "straight 2.5 hex driver",
       "L hex key 2.5"
      ],
      "spanner_hits": "{'wm_camera_lens', 'wm_shelf', 'wm_f_n17p_2_head'}",
@@ -1497,7 +1504,7 @@
       "straight 2.5 hex driver",
       "L hex key 2.5"
      ],
-     "spanner_hits": "{'wm_shelf', 'wm_camera_lens'}",
+     "spanner_hits": "{'wm_camera_lens', 'wm_shelf'}",
      "nut": {
       "path_free": true,
       "socket": true,
@@ -1509,7 +1516,7 @@
      "tool": [
       "L hex key 2.5"
      ],
-     "spanner_hits": "{'wm_shelf', 'wm_f_cam1_nut', 'wm_camera_lens'}",
+     "spanner_hits": "{'wm_camera_lens', 'wm_shelf', 'wm_f_cam1_nut'}",
      "nut": {
       "path_free": true,
       "socket": true,
@@ -1550,7 +1557,7 @@
       "straight 2 hex driver",
       "L hex key 2"
      ],
-     "spanner_hits": "{'f_guide0_nut', 'f_beam2_head'}",
+     "spanner_hits": "{'f_beam2_head', 'f_guide0_nut'}",
      "nut": {
       "path_free": true,
       "socket": true,
@@ -1576,7 +1583,7 @@
       "straight 2 hex driver",
       "L hex key 2"
      ],
-     "spanner_hits": "{'f_guide2_nut', 'f_ymotor_bolt2_nut', 'f_beam3_head'}",
+     "spanner_hits": "{'f_guide2_nut', 'f_beam3_head', 'f_ymotor_bolt2_nut'}",
      "nut": {
       "path_free": true,
       "socket": true,
@@ -2097,7 +2104,7 @@
    15,
    [
     "boom_2020_270",
-    "x_rail_mgn12_250"
+    "x_rail_mgn12_255"
    ]
   ],
   "f_xrail01": [
@@ -2105,7 +2112,7 @@
    15,
    [
     "boom_2020_270",
-    "x_rail_mgn12_250"
+    "x_rail_mgn12_255"
    ]
   ],
   "f_xrail02": [
@@ -2113,7 +2120,7 @@
    15,
    [
     "boom_2020_270",
-    "x_rail_mgn12_250"
+    "x_rail_mgn12_255"
    ]
   ],
   "f_xrail03": [
@@ -2121,7 +2128,7 @@
    15,
    [
     "boom_2020_270",
-    "x_rail_mgn12_250"
+    "x_rail_mgn12_255"
    ]
   ],
   "f_xrail04": [
@@ -2129,7 +2136,7 @@
    15,
    [
     "boom_2020_270",
-    "x_rail_mgn12_250"
+    "x_rail_mgn12_255"
    ]
   ],
   "f_xrail05": [
@@ -2137,7 +2144,7 @@
    15,
    [
     "boom_2020_270",
-    "x_rail_mgn12_250"
+    "x_rail_mgn12_255"
    ]
   ],
   "f_xrail06": [
@@ -2145,7 +2152,7 @@
    15,
    [
     "boom_2020_270",
-    "x_rail_mgn12_250"
+    "x_rail_mgn12_255"
    ]
   ],
   "f_xrail07": [
@@ -2153,7 +2160,7 @@
    15,
    [
     "boom_2020_270",
-    "x_rail_mgn12_250"
+    "x_rail_mgn12_255"
    ]
   ],
   "f_xrail08": [
@@ -2161,7 +2168,7 @@
    15,
    [
     "boom_2020_270",
-    "x_rail_mgn12_250"
+    "x_rail_mgn12_255"
    ]
   ],
   "f_xrail09": [
@@ -2169,10 +2176,18 @@
    15,
    [
     "boom_2020_270",
-    "x_rail_mgn12_250"
+    "x_rail_mgn12_255"
    ]
   ],
-  "f_xidler_end": [
+  "f_xidler_clamp0": [
+   "machine",
+   20,
+   [
+    "boom_2020_270",
+    "x_idler_bracket"
+   ]
+  ],
+  "f_xidler_clamp1": [
    "machine",
    20,
    [

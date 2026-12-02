@@ -64,7 +64,7 @@ SEQUENCE = [
     ('2 X: boom', 'machine', ['boom_2020_270']),
     ('2 X: corner brackets', 'machine', ['corner_bracket']),
     ('2 X: post cap', 'machine', ['post_cap']),
-    ('2 X: X rail with its block', 'machine', ['x_rail_mgn12_250', 'wm_mgn12h_block']),
+    ('2 X: X rail with its block', 'machine', ['x_rail_mgn12_255', 'wm_mgn12h_block']),
     ('2 X: X motor mount', 'machine', ['x_motor_mount']),
     ('2 X: X motor with pulley', 'machine', ['x_motor_17HS16', 'x_pulley_gt2_20t']),
     ('2 X: X home switch', 'machine', ['x_home_switch_d2f']),

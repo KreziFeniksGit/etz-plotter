@@ -242,8 +242,10 @@ def frame_fasteners():
         L.append(F('f_xrail%02d' % i, 'cap', 3, 8, (Fr.XR_X0 + t, P0, Fr.Z_BOOM0 - Fr.RAIL_H + Fr.RAIL_CB_H), (0, 0, 1), 'ycar',
                    ('tnut', None, 2.5, None), extra=('x_rail',), tnut=(Fr.RAIL_H - Fr.RAIL_CB_H, (1, 0, 0), 'boom_2020'),
                    note='X rail to the boom (bottom slot)'))
-    L.append(F('f_xidler_end', 'cap', 5, 12, (Fr.BOOM_X1 + 3.0, P0, Fr.X_BELT_Z), (-1, 0, 0), 'ycar', ('tapped', 'boom_2020', 6.0, None),
-               note='X idler bracket into the tapped boom end (tap M5)'))
+    for i, x in enumerate(Fr.XI_CLAMP_BOLTS_X):          # v2.18: replaces the M5 into the tapped boom end
+        L.append(F('f_xidler_clamp%d' % i, 'cap', 3, 10, (x, P0 - 10.0 - Fr.XI_CLAMP_T, Fr.X_BELT_Z), (0, 1, 0), 'ycar',
+                   ('tnut', None, 2.5, None), extra=('x_idler_bracket',), tnut=(Fr.XI_CLAMP_T, (1, 0, 0), 'boom_2020'),
+                   note='X idler bracket clamp wall to the boom (-y slot, M3 drop-in T-nut)'))
     L.append(F('f_xidler_axle', 'button', 5, 30, (Fr.XI_C[0], P0 + Fr.XB_DY0 - 0.5, Fr.X_BELT_Z), (0, 1, 0), 'ycar', ('nut', None, 4.7, None),
                extra=('x_idler_gt2', 'x_idler_bracket', 'x_idler_slider'), nut=('nyloc', Fr.XI_SLIDER[3] - Fr.XB_DY0 + 0.5),
                note='X idler axle: head between boom and idler (fit it before the bracket goes on the boom), nyloc outside the slider, snug'))

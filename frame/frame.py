@@ -82,7 +82,7 @@ SOCKET_WALL_X, SOCKET_WALL_Y = 5.0, 6.0   # post socket walls; the y walls are t
 # X axis (boom, rail)
 BOOM_X0, BOOM_X1 = 209.0, 479.0
 Z_BOOM0, Z_BOOM1 = 152.0, 172.0
-XR_X0, XR_X1 = 229.0, 479.0               # MGN12 rail 250
+XR_X0, XR_X1 = 229.0, 484.0               # MGN12 rail 255 (Egor's cut length, v2.19); its end passes under the X idler end cap
 X_BELT_Z = 162.0
 XB_DY0, XB_DY1 = 14.0, 20.0               # belt width (along Y), relative to PYC
 XM_C = (165.0, X_BELT_Z)                  # X motor axis (X, Z)
@@ -102,7 +102,9 @@ XI_Z = (155.0, 174.0)                     # slider: z 155 up (the wrist harness 
 XI_CAP_T = 12.0                           # end cap thickness (6 in v2.6: it bent under the belt pull)
 XI_TOP = (176.0, 182.0)                   # top flange over the slider: side plate + flange + lug + end wall make a stiff channel
 XI_LUG_X = (444.0, 453.0)                 # lug at the -x end of the side plate; the M3 push screw threads into it (v2.17: -x face 444 for belt clamp clearance at PXB 452, +x face 453 keeps 2.5 mm behind the 6.5 insert pocket)
-XI_PUSH = (31.5, X_BELT_Z)                # (y rel. PYC, z) of the push screw: in line with the axle, so the slider does not tilt
+XI_CLAMP_X0, XI_CLAMP_T = 434.0, 4.5       # v2.18 (Egor): clamp wall on the boom's -y face from x 434, 4.5 thick
+XI_CLAMP_BOLTS_X = (440.0, 451.0)           # its 2 M3x10 into M3 drop-in T-nuts in the boom's -y slot (replaces the M5 end bolt)
+XI_PUSH = (31.5, X_BELT_Z)               # (y rel. PYC, z) of the push screw: in line with the axle, so the slider does not tilt
 # control panel and base items
 PANEL = (95.0, 30.0, 160.0, 125.0, 55.0)  # x0, y0, x1, y1, top z
 ESTOP_C, START_C = (122.0, 62.0), (145.0, 95.0)
@@ -276,7 +278,8 @@ def belt_loop(c1, c2, plane_axis, a0, a1):
 RAIL_PITCH, RAIL_HOLE_D, RAIL_CB_D, RAIL_CB_H, RAIL_H = 25.0, 3.5, 6.0, 4.5, 8.0     # MGN12 rail holes (VERIFY on yours)
 
 def rail_holes(L):
-    n = int((L - 5.0) // RAIL_PITCH) + 1
+    n = int((L - 20.0) // RAIL_PITCH) + 1     # >= 10 mm from each end (v2.19: 255 gave 2.5); 400 and 250 unchanged. VERIFY on the cut rail
+
     e = (L - (n - 1) * RAIL_PITCH) / 2
     return [e + i * RAIL_PITCH for i in range(n)]
 
@@ -466,6 +469,12 @@ def y_carriage():
     pc = POST_C
     inner, wx, wy = 10.0 + W.SOCKET_GAP, SOCKET_WALL_X, SOCKET_WALL_Y
     sock = box(pc[0] - inner - wx, pc[1] - inner - wy, Z_YC1, pc[0] + inner + wx, pc[1] + inner + wy, Z_YC1 + SOCKET_H)
+    # v2.19 (Egor): 4 gussets, 5 thick, from the plate top to the socket: two on its -x face, one on each +-y face
+    sx0, sy0, sy1 = pc[0] - inner - wx, pc[1] - inner - wy, pc[1] + inner + wy
+    gus = [prism_y([(sx0 - 15.9, Z_YC1), (sx0, Z_YC1), (sx0, Z_YC1 + 17.5)], pc[1] + a, pc[1] + a + 5.0) for a in (-14.0, 9.0)]
+    gus += [prism_x([(sy0 - 12.5, Z_YC1), (sy0, Z_YC1), (sy0, Z_YC1 + 12.5)], sx0, sx0 + 5.0),
+            prism_x([(sy1, Z_YC1), (sy1 + 12.5, Z_YC1), (sy1, Z_YC1 + 12.5)], sx0, sx0 + 5.0)]
+    sock = sock.fuse(gus)
     body = fillet_all(tidy(plate.fuse(sock)))         # socket-to-plate corner first: the block-screw counterbores cut through it
     pre = []
     for a in (-1, 1):
@@ -593,7 +602,9 @@ def x_idler_bracket():
     py0, py1 = P0 + XI_PLATE_DY[0], P0 + XI_PLATE_DY[1]
     zt = XI_TOP[1]
     ys = P0 + XI_SLIDER[3]
-    ep = box(BOOM_X1, P0 - 12.0, Z_BOOM0 - 2.0, BOOM_X1 + XI_CAP_T, py0, Z_BOOM1)
+    yc0, yb = P0 - 10.0 - XI_CLAMP_T, P0 - 10.0          # clamp wall: outer face, boom -y face
+    ep = box(BOOM_X1, yc0, Z_BOOM0 - 2.0, BOOM_X1 + XI_CAP_T, py0, Z_BOOM1)
+    clamp = box(XI_CLAMP_X0, yc0, Z_BOOM0 - 2.0, BOOM_X1, yb, Z_BOOM1)  # v2.18: wall on the boom's -y face, 2 M3 into T-nuts
     side = box(XI_LUG_X[0], py0, z0, BOOM_X1 + XI_CAP_T, py1, zt)
     lug = box(XI_LUG_X[0], py1, z0, XI_LUG_X[1], ys, zt)
     top = box(XI_LUG_X[0], py1, XI_TOP[0], BOOM_X1 + XI_CAP_T, ys, zt)
@@ -601,11 +612,33 @@ def x_idler_bracket():
     floor = box(XI_LUG_X[0], py1, z0, XI_SLIDER[0] - 2.0, ys, z0 + 5.0)   # short bottom flange at the lug (the slider never goes -x)
     r = W.FILLET_IN                                                  # end cap to side plate corner, filleted by hand
     cove = box(BOOM_X1 - r, py0 - r, z0, BOOM_X1, py0, Z_BOOM1).cut(cyl((BOOM_X1 - r, py0 - r, z0 - 1), r, 30.0))  # top = end cap top (v2.17: +2 left a knife edge)
-    body = fillet_all(tidy(ep.fuse([side, lug, top, wall, floor, cove])))
+    body = tidy(ep.fuse([clamp, side, lug, top, wall, floor, cove]))
+    zb = Z_BOOM0 - 2.0                           # 45 deg chamfer on the clamp wall's bottom outer edge (2.4 mm)
+    body = body.cut(prism_x([(yc0 - 1.0, zb + 3.4), (yc0 - 1.0, zb - 1.0), (yc0 + 3.4, zb - 1.0)], XI_CLAMP_X0 - 1.0, BOOM_X1 + XI_CAP_T + 1.0))
+    # v2.19: notch in the end cap's bottom for the 255 mm X rail (its end now passes under the cap)
+    notch = box(BOOM_X1 - 1.0, P0 - 7.5, zb - 1.0, BOOM_X1 + XI_CAP_T + 1.0, P0 + 7.5, Z_BOOM0 + 1.5)
+    notch = notch.makeFillet(1.5, [e for e in notch.Edges if e.BoundBox.XLength > XI_CAP_T and e.BoundBox.ZMin > Z_BOOM0])
+    # the boom end's corner edge (x BOOM_X1, y boom -y face) is a sharp saw cut: round relief instead of a fillet (as Egor drew it)
+    # (cut before fillet_all, so no fillet grows into the boom there; r 0.4 keeps it clear of the notch and chamfer)
+    body = body.cut(cyl((BOOM_X1, yb, zb - 1.0), 0.4, Z_BOOM1 - zb + 2.0))
+    body = fillet_all(body.cut(notch))
+    win = box(457.0, yc0 - 1.0, X_BELT_Z - 5.5, 475.0, yb + 1.0, X_BELT_Z + 5.5)   # window in the clamp wall (as Egor drew it)
+    win = win.makeFillet(1.5, [e for e in win.Edges if e.BoundBox.YLength > XI_CLAMP_T + 1.0])
+    body = body.cut(win)
+    # key in the boom's -y V-slot (keeps the wall square to the boom); added after the fillets so its base stays sharp
+    body = tidy(body.fuse(prism_x([(yb - 0.01, X_BELT_Z - 4.5), (yb - 0.01, X_BELT_Z + 4.5), (yb + 1.6, X_BELT_Z + 2.9),
+                                   (yb + 1.6, X_BELT_Z - 2.9)], 443.4, 447.6)))
+    body = cut_all(body, [cyl((443.4, yb, X_BELT_Z + s * 4.5), 0.4, 4.2, 'x') for s in (-1, 1)] +      # relief grooves round
+                   [cyl((x, yb, X_BELT_Z - 4.5), 0.3, 9.0) for x in (443.4, 447.6)])                  # the key's base (no sharp corner)
+    # the cove's bottom meets the end cap's -x face in a short sharp corner (fillet fails there): r 0.6 relief groove,
+    # centred into the end cap so it does not thin the cove
+    es = [e for e in body.Edges if W.is_line(e) and e.Length > 2.0 and abs(e.BoundBox.XMin - BOOM_X1) < 1e-3 and
+          abs(e.BoundBox.XMax - BOOM_X1) < 1e-3 and abs(e.BoundBox.ZMin - z0) < 1e-3 and abs(e.BoundBox.ZMax - z0) < 1e-3 and W._concave(body, e)]
+    for e in es:
+        body = body.cut(cyl((BOOM_X1 + 0.4, e.BoundBox.YMin - 0.1, z0 - 0.4), 0.6, e.Length + 0.2, 'y'))
     yp, zp = P0 + XI_PUSH[0], XI_PUSH[1]
-    cut = [cyl((BOOM_X1 - 1, P0, X_BELT_Z), bolt(5) / 2, 8.0, 'x'),
-           cyl((BOOM_X1 + 3.0, P0, X_BELT_Z), (8.5 + 2 * TOL_MOVE) / 2, XI_CAP_T, 'x'),   # head 3 mm from the boom, deep counterbore
-           slot((XI_SLOT[0], py0 - 1, X_BELT_Z), (XI_SLOT[1], py0 - 1, X_BELT_Z), bolt(5) / 2, py1 - py0 + 2, 'y'),
+    cut = [cyl((x, yc0 - 1.0, X_BELT_Z), bolt(3) / 2, XI_CLAMP_T + 2.0, 'y') for x in XI_CLAMP_BOLTS_X]   # 2 M3x10 into drop-in T-nuts
+    cut += [slot((XI_SLOT[0], py0 - 1, X_BELT_Z), (XI_SLOT[1], py0 - 1, X_BELT_Z), bolt(5) / 2, py1 - py0 + 2, 'y'),
            cyl((XI_LUG_X[0] - 0.01, yp, zp), INSERT_D / 2, INSERT_DEPTH, 'x'),             # push screw insert
            cyl((XI_LUG_X[0], yp, zp), bolt(3) / 2, XI_LUG_X[1] - XI_LUG_X[0] + 1.0, 'x')]
     return cut_all(body, cut)
@@ -653,7 +686,7 @@ def ycar_items():
     add('boom_2020_270', profile2020((BOOM_X0, PYC0, (Z_BOOM0 + Z_BOOM1) / 2), 'x', BOOM_X1 - BOOM_X0), G, 'bought', 'alu')
     add('corner_bracket_top', corner_bracket(True), G, 'bought', 'steel')
     add('corner_bracket_bottom', corner_bracket(False), G, 'bought', 'steel')
-    add('x_rail_mgn12_250', mgn12_rail('x', XR_X0, XR_X1, PYC0, Z_BOOM0, -1), G, 'bought', 'steel')
+    add('x_rail_mgn12_255', mgn12_rail('x', XR_X0, XR_X1, PYC0, Z_BOOM0, -1), G, 'bought', 'steel')
     m = nema17((XM_C[0], PYC0 + XM_FACE_DY, XM_C[1]), '-y')
     add('x_motor_17HS16', m['body'].fuse(m['shaft']), G, 'bought', 'motor')
     add('x_pulley_gt2_20t', gt2_pulley(XM_C, 'y', PYC0 + XB_DY0 - 0.5), G, 'bought', 'steel')

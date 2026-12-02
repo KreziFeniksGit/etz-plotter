@@ -2,7 +2,7 @@
  "static_park": {},
  "cable_paths_through_parts": "none",
  "footprint_parked_outside_zones": "none",
- "fasteners_count": 118,
+ "fasteners_count": 119,
  "fastener_clips_at_rest": "none",
  "fastener_engagement_problems": "none",
  "near_table": "none",
@@ -357,10 +357,15 @@
    "into": "tnut",
    "engagement_mm": 2.7
   },
-  "f_xidler_end": {
-   "screw": "M5 x 12 ISO 4762",
-   "into": "tapped",
-   "engagement_mm": 9.25
+  "f_xidler_clamp0": {
+   "screw": "M3 x 10 ISO 4762",
+   "into": "tnut",
+   "engagement_mm": 3.5
+  },
+  "f_xidler_clamp1": {
+   "screw": "M3 x 10 ISO 4762",
+   "into": "tnut",
+   "engagement_mm": 3.5
   },
   "f_xidler_axle": {
    "screw": "M5 x 30 ISO 7380",
@@ -799,8 +804,8 @@
     35.0
    ],
    "fits_220": true,
-   "volume_cm3": 58.44,
-   "mass_g": 44.5,
+   "volume_cm3": 60.7,
+   "mass_g": 46.3,
    "min_wall": 2.68,
    "thin_samples": 0,
    "thin_examples": [],
@@ -950,33 +955,24 @@
   "x_idler_bracket": {
    "size": [
     32.0,
-    48.0,
-    47.0
+    50.5,
+    57.0
    ],
    "fits_220": true,
-   "volume_cm3": 21.83,
-   "mass_g": 16.6,
-   "min_wall": 2.51,
+   "volume_cm3": 25.89,
+   "mass_g": 19.7,
+   "min_wall": 2.42,
    "thin_samples": 0,
    "thin_examples": [],
    "steep_overhang_mm2": 0.0,
-   "widest_bridge_mm": 9.3,
+   "widest_bridge_mm": 7.5,
    "bridges": [
-    [
-     9.3,
-     48.3,
-     [
-      -4.0,
-      -12.0,
-      9.0
-     ]
-    ],
     [
      7.5,
      92.1,
      [
       2.0,
-      20.2,
+      21.5,
       38.0
      ]
     ],
@@ -985,8 +981,35 @@
      32.5,
      [
       -8.5,
-      19.8,
+      21.0,
       32.0
+     ]
+    ],
+    [
+     4.5,
+     36.0,
+     [
+      -4.0,
+      -23.0,
+      34.0
+     ]
+    ],
+    [
+     1.3,
+     9.2,
+     [
+      -4.0,
+      -19.8,
+      43.4
+     ]
+    ],
+    [
+     0.4,
+     0.1,
+     [
+      0.6,
+      -20.9,
+      47.6
      ]
     ]
    ],

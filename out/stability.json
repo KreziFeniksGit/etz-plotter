@@ -9,39 +9,39 @@
     0.0
    ],
    "tipping": {
-    "mass_kg": 3.109,
+    "mass_kg": 3.118,
     "com": [
-     239.2,
-     162.3,
-     81.9
+     239.7,
+     161.9,
+     82.1
     ],
     "-x": {
-     "static_margin_mm": 139.2,
-     "tips_at_m_s2": 73.4,
-     "safety_at_design_acc": 36.7
+     "static_margin_mm": 139.7,
+     "tips_at_m_s2": 73.9,
+     "safety_at_design_acc": 36.9
     },
     "+x": {
-     "static_margin_mm": 90.8,
-     "tips_at_m_s2": 47.8,
+     "static_margin_mm": 90.3,
+     "tips_at_m_s2": 47.7,
      "safety_at_design_acc": 23.9
     },
     "-y": {
-     "static_margin_mm": 140.3,
-     "tips_at_m_s2": 20.7,
-     "safety_at_design_acc": 10.4
+     "static_margin_mm": 139.9,
+     "tips_at_m_s2": 20.6,
+     "safety_at_design_acc": 10.3
     },
     "+y": {
-     "static_margin_mm": 295.7,
-     "tips_at_m_s2": 43.7,
+     "static_margin_mm": 296.1,
+     "tips_at_m_s2": 43.6,
      "safety_at_design_acc": 21.8
     }
    },
    "rails": {
     "y_block": {
-     "mass_kg": 1.519,
-     "MR_roll_Nm": 1.14,
+     "mass_kg": 1.528,
+     "MR_roll_Nm": 1.16,
      "MP_pitch_Nm": 0.46,
-     "MY_yaw_Nm": 0.23
+     "MY_yaw_Nm": 0.24
     },
     "x_block": {
      "mass_kg": 0.459,
@@ -49,8 +49,8 @@
      "MP_pitch_Nm": 0.29,
      "MY_yaw_Nm": 0.01
     },
-    "worst_Nm": 1.14,
-    "margin_vs_37_5": 32.9
+    "worst_Nm": 1.16,
+    "margin_vs_37_5": 32.3
    },
    "deflection": {
     "load_kg": 0.502,
@@ -68,38 +68,38 @@
     0.0
    ],
    "tipping": {
-    "mass_kg": 3.109,
+    "mass_kg": 3.118,
     "com": [
-     264.3,
-     328.4,
-     78.6
+     264.7,
+     328.5,
+     78.8
     ],
     "-x": {
-     "static_margin_mm": 164.3,
-     "tips_at_m_s2": 103.2,
-     "safety_at_design_acc": 51.6
+     "static_margin_mm": 164.7,
+     "tips_at_m_s2": 103.8,
+     "safety_at_design_acc": 51.9
     },
     "+x": {
-     "static_margin_mm": 65.7,
-     "tips_at_m_s2": 41.3,
-     "safety_at_design_acc": 20.7
+     "static_margin_mm": 65.3,
+     "tips_at_m_s2": 41.2,
+     "safety_at_design_acc": 20.6
     },
     "-y": {
-     "static_margin_mm": 306.4,
-     "tips_at_m_s2": 47.6,
-     "safety_at_design_acc": 23.8
+     "static_margin_mm": 306.5,
+     "tips_at_m_s2": 47.4,
+     "safety_at_design_acc": 23.7
     },
     "+y": {
-     "static_margin_mm": 129.6,
-     "tips_at_m_s2": 20.1,
-     "safety_at_design_acc": 10.1
+     "static_margin_mm": 129.5,
+     "tips_at_m_s2": 20.0,
+     "safety_at_design_acc": 10.0
     }
    },
    "rails": {
     "y_block": {
-     "mass_kg": 1.519,
-     "MR_roll_Nm": 1.9,
-     "MP_pitch_Nm": 0.44,
+     "mass_kg": 1.528,
+     "MR_roll_Nm": 1.92,
+     "MP_pitch_Nm": 0.45,
      "MY_yaw_Nm": 0.39
     },
     "x_block": {
@@ -108,8 +108,8 @@
      "MP_pitch_Nm": 0.3,
      "MY_yaw_Nm": 0.01
     },
-    "worst_Nm": 1.9,
-    "margin_vs_37_5": 19.7
+    "worst_Nm": 1.92,
+    "margin_vs_37_5": 19.5
    },
    "deflection": {
     "load_kg": 0.502,
@@ -127,38 +127,38 @@
     0.0
    ],
    "tipping": {
-    "mass_kg": 3.109,
+    "mass_kg": 3.118,
     "com": [
-     264.3,
-     162.3,
-     78.9
+     264.7,
+     161.9,
+     79.1
     ],
     "-x": {
-     "static_margin_mm": 164.3,
-     "tips_at_m_s2": 103.2,
-     "safety_at_design_acc": 51.6
+     "static_margin_mm": 164.7,
+     "tips_at_m_s2": 103.8,
+     "safety_at_design_acc": 51.9
     },
     "+x": {
-     "static_margin_mm": 65.7,
-     "tips_at_m_s2": 41.3,
-     "safety_at_design_acc": 20.7
+     "static_margin_mm": 65.3,
+     "tips_at_m_s2": 41.2,
+     "safety_at_design_acc": 20.6
     },
     "-y": {
-     "static_margin_mm": 140.3,
-     "tips_at_m_s2": 21.7,
+     "static_margin_mm": 139.9,
+     "tips_at_m_s2": 21.6,
      "safety_at_design_acc": 10.8
     },
     "+y": {
-     "static_margin_mm": 295.7,
-     "tips_at_m_s2": 45.7,
-     "safety_at_design_acc": 22.9
+     "static_margin_mm": 296.1,
+     "tips_at_m_s2": 45.6,
+     "safety_at_design_acc": 22.8
     }
    },
    "rails": {
     "y_block": {
-     "mass_kg": 1.519,
-     "MR_roll_Nm": 1.9,
-     "MP_pitch_Nm": 0.44,
+     "mass_kg": 1.528,
+     "MR_roll_Nm": 1.92,
+     "MP_pitch_Nm": 0.45,
      "MY_yaw_Nm": 0.39
     },
     "x_block": {
@@ -167,8 +167,8 @@
      "MP_pitch_Nm": 0.3,
      "MY_yaw_Nm": 0.01
     },
-    "worst_Nm": 1.9,
-    "margin_vs_37_5": 19.7
+    "worst_Nm": 1.92,
+    "margin_vs_37_5": 19.5
    },
    "deflection": {
     "load_kg": 0.502,
@@ -186,39 +186,39 @@
     0.0
    ],
    "tipping": {
-    "mass_kg": 3.109,
+    "mass_kg": 3.118,
     "com": [
-     239.2,
-     328.4,
-     81.6
+     239.7,
+     328.5,
+     81.8
     ],
     "-x": {
-     "static_margin_mm": 139.2,
-     "tips_at_m_s2": 73.4,
-     "safety_at_design_acc": 36.7
+     "static_margin_mm": 139.7,
+     "tips_at_m_s2": 73.9,
+     "safety_at_design_acc": 36.9
     },
     "+x": {
-     "static_margin_mm": 90.8,
-     "tips_at_m_s2": 47.8,
+     "static_margin_mm": 90.3,
+     "tips_at_m_s2": 47.7,
      "safety_at_design_acc": 23.9
     },
     "-y": {
-     "static_margin_mm": 306.4,
-     "tips_at_m_s2": 45.4,
-     "safety_at_design_acc": 22.7
+     "static_margin_mm": 306.5,
+     "tips_at_m_s2": 45.3,
+     "safety_at_design_acc": 22.6
     },
     "+y": {
-     "static_margin_mm": 129.6,
-     "tips_at_m_s2": 19.2,
+     "static_margin_mm": 129.5,
+     "tips_at_m_s2": 19.1,
      "safety_at_design_acc": 9.6
     }
    },
    "rails": {
     "y_block": {
-     "mass_kg": 1.519,
-     "MR_roll_Nm": 1.14,
+     "mass_kg": 1.528,
+     "MR_roll_Nm": 1.16,
      "MP_pitch_Nm": 0.46,
-     "MY_yaw_Nm": 0.23
+     "MY_yaw_Nm": 0.24
     },
     "x_block": {
      "mass_kg": 0.459,
@@ -226,8 +226,8 @@
      "MP_pitch_Nm": 0.29,
      "MY_yaw_Nm": 0.01
     },
-    "worst_Nm": 1.14,
-    "margin_vs_37_5": 32.9
+    "worst_Nm": 1.16,
+    "margin_vs_37_5": 32.3
    },
    "deflection": {
     "load_kg": 0.502,
@@ -245,39 +245,39 @@
     0.0
    ],
    "tipping": {
-    "mass_kg": 3.109,
+    "mass_kg": 3.118,
     "com": [
-     247.5,
-     245.6,
-     80.3
+     248.0,
+     245.5,
+     80.5
     ],
     "-x": {
-     "static_margin_mm": 147.5,
-     "tips_at_m_s2": 84.4,
-     "safety_at_design_acc": 42.2
+     "static_margin_mm": 148.0,
+     "tips_at_m_s2": 85.0,
+     "safety_at_design_acc": 42.5
     },
     "+x": {
-     "static_margin_mm": 82.5,
-     "tips_at_m_s2": 47.2,
+     "static_margin_mm": 82.0,
+     "tips_at_m_s2": 47.1,
      "safety_at_design_acc": 23.6
     },
     "-y": {
-     "static_margin_mm": 223.6,
-     "tips_at_m_s2": 33.8,
-     "safety_at_design_acc": 16.9
+     "static_margin_mm": 223.5,
+     "tips_at_m_s2": 33.7,
+     "safety_at_design_acc": 16.8
     },
     "+y": {
-     "static_margin_mm": 212.4,
-     "tips_at_m_s2": 32.1,
-     "safety_at_design_acc": 16.1
+     "static_margin_mm": 212.5,
+     "tips_at_m_s2": 32.0,
+     "safety_at_design_acc": 16.0
     }
    },
    "rails": {
     "y_block": {
-     "mass_kg": 1.518,
-     "MR_roll_Nm": 1.39,
-     "MP_pitch_Nm": 0.45,
-     "MY_yaw_Nm": 0.28
+     "mass_kg": 1.528,
+     "MR_roll_Nm": 1.41,
+     "MP_pitch_Nm": 0.46,
+     "MY_yaw_Nm": 0.29
     },
     "x_block": {
      "mass_kg": 0.459,
@@ -285,8 +285,8 @@
      "MP_pitch_Nm": 0.3,
      "MY_yaw_Nm": 0.01
     },
-    "worst_Nm": 1.39,
-    "margin_vs_37_5": 27.0
+    "worst_Nm": 1.41,
+    "margin_vs_37_5": 26.6
    },
    "deflection": {
     "load_kg": 0.502,
@@ -299,15 +299,15 @@
  ],
  "mass_by_group_kg": {
   "base": 1.564,
-  "Y carriage + boom": 1.031,
+  "Y carriage + boom": 1.043,
   "wrist module": 0.462,
   "cable chains": 0.08
  },
  "backlash": {
   "y": {
-   "moving_kg": 1.519,
-   "force_N": 3.04,
-   "belt_mm": 0.0269,
+   "moving_kg": 1.528,
+   "force_N": 3.06,
+   "belt_mm": 0.027,
    "stepper_mm": 0.0055,
    "mount_mm": 0.0007,
    "tooth_clearance_mm": 0.05,
@@ -334,8 +334,8 @@
   "load_vs_stall_pct": 22.2,
   "note": "keep the steady load under ~30-40 % of stall for a long servo life (hobby servo rule of thumb)"
  },
- "min_tip_acc_m_s2": 19.2,
- "min_static_margin_mm": 65.7,
- "worst_rail_moment_Nm": 1.9,
+ "min_tip_acc_m_s2": 19.1,
+ "min_static_margin_mm": 65.3,
+ "worst_rail_moment_Nm": 1.92,
  "worst_sag_mm": 0.203
 }

@@ -1,6 +1,6 @@
 Subsystem,Component,Exact choice,Qty,Approx EUR each,Why this one,Key data used in the CAD
 Motion X/Y,Stepper motor,StepperOnline 17HS16-2004S1 (NEMA17 42x42x40),2,10,"45 Ncm, 2 A, low 2.6 mH inductance keeps torque at speed on a 14.8 V battery; needed torque is 0.03 Nm so margin >10x","shaft 5 mm D-cut, 23 mm long; M3 holes 31 mm square; pilot 22 x 2"
-Motion X/Y,Linear rail,MGN12H block on MGN12 rail: 400 mm (Y) and 250 mm (X),2,18,"Static moment rating 37-38 Nm vs 1.4 Nm worst load (margin 21x); good clones are fine at this load","block 27 x 45.4, M3 20 x 20, H 13 mm"
+Motion X/Y,Linear rail,MGN12H block on MGN12 rail: 400 mm (Y) and 255 mm (X; Egor's cut length),2,18,"Static moment rating 37-38 Nm vs 1.4 Nm worst load (margin 21x); good clones are fine at this load","block 27 x 45.4, M3 20 x 20, H 13 mm"
 Motion X/Y,Profile,"2020 V-slot profile (OpenBuilds geometry, 6 mm slot opening, V-groove, 4.2 centre hole): 400 / 270 / 130 mm",3,4,"Standard, cheap, takes drop-in M3/M5 T-nuts for the rails and brackets; the V-groove also allows V-wheels later","Section from OpenBuilds V-slot 20x20: mouth 9.16, throat 6.25, lips 1.8 deep, cavity 11 wide, floor 6.1 deep (VERIFY on your profile)"
 Motion X/Y,Corner bracket,"Soberizavod 20x20 cast corner bracket, slot 6 (T01)",2,1,Boom to post joint (Egor's choice),"Modelled as 20x20x20, 3 mm legs, one M5 hole per leg 11 mm from the corner: VERIFY hole position and any alignment key"
 Motion X/Y,Belt,GT2 6 mm open belt (Gates PowerGrip if available; fibreglass generic OK),2 m,5,"Gates belts stretch less; 6 mm width matches the pulleys. Open length, both ends clamped on the carriage (not a closed loop)","cut Y about 0.92 m, X about 0.67 m; tension about 25 N per strand at the idler sliders (docs/stiffness_review.md)"
@@ -37,4 +37,4 @@ Electronics,Passives,"Resistors 220 R, 1 k, 1.5 k, 10 k, 15 k, 20 k, 22 k, 100 k
 Cables,Connectors,"JST-XH 2/3/4-pin kit, Dupont 3-pin, XT60 pair",1,6,Every harness unplugs at the board,
 Cables,Wire,"Silicone wire AWG16 (battery), AWG18 (drive bus), AWG24/26 multi-colour; 4-core AWG24 for steppers",1,8,,
 Cables,Zip ties,2.5 - 3 mm wide zip ties (100 pcs),1,2,Slots in the printed parts are 3 x 1.8 mm; 10 ties are placed in the model (2.5 x 1.0 band),
-Fasteners,T-nuts,M3 drop-in T-nuts for 2020 V-slot (X chain fixed end on the boom),2,0.2,,
+Fasteners,T-nuts,M3 drop-in T-nuts for 2020 V-slot (X chain fixed end on the boom; X idler bracket clamp wall),4,0.2,,
