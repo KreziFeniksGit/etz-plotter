@@ -36,6 +36,10 @@ Before anything: practise the whole run on the digital twin (`python laptop/run.
    stands 13 mm further from the field, plywood -x edge 77 mm from the polygon edge), so add 13 to the measured x.
 4. Soft limits: after homing, `gomm x 200` must answer `err limit x`.
 
+**Measured 2 Dec (Egor, no switches yet: zero set by hand ~1 mm from one end, jogged to ~1 mm from the other):**
+X 0..12300 steps (153.8 mm at 80 steps/mm; model 165, worst ETZ sheet needs 163) - **11 mm short, cause open**.
+Y 0..-27500 steps, zeroed at the Y motor (+y) end (343.8 mm; model 336). Steps/mm not yet checked with a ruler.
+
 ## 4. Steps per mm
 1. `home all`, mark the carriage on the profile, `gomm y 200`, measure the real distance D with a ruler.
    [`steps_per_mm_y`] = 80 x 200 / D. Same for X with 120 mm. Expect 80 +- 1.
