@@ -32,6 +32,15 @@ bool load(const char *name, void *data, size_t len) {
   return ok;
 }
 
+size_t loadUpTo(const char *name, void *data, size_t len) {
+  nvs_handle_t h;
+  if (nvs_open(NS, NVS_READONLY, &h) != ESP_OK) return 0;
+  size_t n = 0;
+  bool ok = nvs_get_blob(h, name, nullptr, &n) == ESP_OK && n <= len && nvs_get_blob(h, name, data, &n) == ESP_OK;
+  nvs_close(h);
+  return ok ? n : 0;
+}
+
 bool remove(const char *name) {
   nvs_handle_t h;
   if (nvs_open(NS, NVS_READWRITE, &h) != ESP_OK) return false;

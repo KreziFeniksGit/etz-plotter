@@ -185,7 +185,7 @@ Run the model yourself: install FreeCAD 1.0 or 1.1 (Linux AppImage or Windows in
 
 Suggested settings: PETG, 0.2 mm layers, 4 walls, 40 % gyroid, no supports.
 
-**Bought parts:** MG996R servo + 25T aluminium arm horn, NEMA17 pancake 17HS4023S, P20/15 5 V magnet, 3x 684ZZ, 6x nylon spacer 4.2x7x3 (3 pivots, 3 camera), 3x shim 4.2x7x0.8, camera DF-1901A, 10x Ruthex M3x5.7.
+**Bought parts:** MG996R servo + 25T aluminium arm horn, NEMA17 pancake 17HS4023S, NK25/11 12 V magnet (2 Dec; CAD still the P20/15), 3x 684ZZ, 6x nylon spacer 4.2x7x3 (3 pivots, 3 camera), 3x shim 4.2x7x0.8, camera DF-1901A, 10x Ruthex M3x5.7.
 
 **Screws:**
 - 4x M3x6 ISO4762: carriage to the rail block.

@@ -11,6 +11,7 @@ public:
   bool begin(uint8_t pin);
   void on(uint16_t kickMs, uint8_t holdPct, uint16_t maxS);
   void off();
+  void setHold(uint8_t holdPct);     // new hold duty (follows the battery voltage); applied now if holding
   bool update();                     // call often; true once when the on-time guard has switched it off
   bool isOn() const { return on_; }
   uint8_t pct() const { return on_ ? pct_ : 0; }   // present duty %

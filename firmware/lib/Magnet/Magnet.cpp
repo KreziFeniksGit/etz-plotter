@@ -23,6 +23,11 @@ void Magnet::on(uint16_t kickMs, uint8_t holdPct, uint16_t maxS) {
   duty(kick_ ? 100 : hold_);
 }
 
+void Magnet::setHold(uint8_t holdPct) {
+  hold_ = min<uint8_t>(holdPct, 100);
+  if (on_ && !kick_ && pct_ != hold_) duty(hold_);
+}
+
 void Magnet::off() {
   on_ = kick_ = false;
   duty(0);

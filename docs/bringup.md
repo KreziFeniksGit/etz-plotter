@@ -72,6 +72,10 @@ remove the stopper - the block could run off the rail and lose its balls.
 3. Time a full 5 -> 40 mm move with the phone's slow-motion video -> [`servo_s_per_deg`] = time / 25.2.
 
 ## 7. Magnet
+0. **2 Dec: 12 V NK25/11 magnet** (the 5 V one was too weak). Wire stop block 2's input to the fused battery + (jumper
+   from block 1's input), its output stays on power board J7 pin 2; insulate the old J7 pin 1 wire. Flash the new
+   firmware, then `set maghold 100`, `set magkick 300`, `save` (an old saved profile keeps maghold 40). Multimeter on
+   the magnet plug while `mag on`: about 12 V (the meter averages the PWM). Hold it 30 s: warm is fine.
 1. A checker on the sheet, magnet face on it (`servo` to the 5 mm pulse), `mag on`, lift: it must hold through a
    fast move (`linemm`) and a wrist turn (`wrist 180`).
 2. `mag off` over a cell from 1 mm above: it must drop at once. If it sticks (the M8 washer stays magnetised):

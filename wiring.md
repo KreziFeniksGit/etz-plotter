@@ -15,6 +15,7 @@ it (do not call `esp_wifi_init` / start BLE; build with Bluetooth disabled). Be 
 
 ```
 4S LiPo 2200 (XT60) --+-- 5 A blade fuse --+-- E-stop NC contact 1 --- DRIVE BUS 14.8 V (12.8..16.8 V)
+                      |                    |-- E-stop NC contact 2 -> power board J7 pin 2 -> 12 V magnet NK25/11 (2 Dec)
                       |                    |                              |-- TMC2209 x4 VM (100 uF / 25 V at each)
                       |                    |                              |-- Mini560 Pro 5 V #2 -> 5 V servo rail (470 uF + 100 nF)
                       |                    |                              |-- green LED + 1.5 k to GND ("drives powered")
@@ -23,12 +24,15 @@ it (do not call `esp_wifi_init` / start BLE; build with Bluetooth disabled). Be 
                       |                                 |-- 1N5819 -> board 5V pin (CHECK: do not also feed it from USB
                       |                                 |   without the diode; the diode stops back-feeding the laptop)
                       |                                 |-- connector C, V pin (5 V, >= 200 mA)
-                      |                                 '-- E-stop NC contact 2 -> magnet 5 V (switched by the stop)
+                      |                                 '-- (J7 pin 1 +5V: no longer used since the 12 V magnet; insulate the wire end)
                       '-- 100 k / 15 k divider -> GPIO2 (battery voltage, stop below 14.0 V)
 ```
 
 - The stop button needs **two NC contact blocks** (XB2 / LAY37 bodies take stacked blocks). Block 1 cuts the drive bus
-  (steppers and servo). Block 2 cuts the magnet's 5 V. The ESP32, the sensors and connector C stay powered, so the program
+  (steppers and servo). Block 2 cuts the magnet's supply: since 2 Dec (12 V NK25/11 magnet) its input comes from the
+  fused battery + (a jumper from block 1's input terminal) instead of power board J7 pin 1 (+5V); its output still goes
+  to J7 pin 2, so on the board net MAG5 now carries battery volts. No board change: only J6, D1 (SS34, 40 V) and Q1
+  (100N03A, 30 V) are on that net, both rated well above 16.8 V. The ESP32, the sensors and connector C stay powered, so the program
   can see the stop (GPIO42) and report it.
 - The green LED hangs directly on the drive bus, so it shows the real state of drive power, not what the program thinks.
 - All grounds join at one point on the board: battery minus, both regulators, the drivers, the ESP32 GND.
@@ -52,7 +56,7 @@ GPIO 38 and 48: one of them drives the board's RGB LED (48 on v1.0, 38 on v1.1);
 | 9 | Connector A, SIG (ADC1_CH8) | 0..5 V sensor -> 10 k / 20 k divider -> 0..3.3 V; 10 nF to GND |
 | 10 | Connector B, SIG | 10 k / 20 k divider: a 5 V signal reads as 3.3 V |
 | 11 / 12 | UART1 TX / RX -> connector C | TX through 1 k; RX through a 10 k / 20 k divider (5 V -> 3.3 V); 9600 8-N-1 |
-| 1 | Magnet MOSFET gate (on the power board) | 100 R in series, 100 k gate to GND there; 100N03A (UMW, TO-252, logic level); SS34 across the magnet. Firmware v5: LEDC PWM 20 kHz, 100 % for 150 ms then 40 % hold, off after 30 s on (`mag on/off`). Low-side switch only: no reverse release pulse possible |
+| 1 | Magnet MOSFET gate (on the power board) | 100 R in series, 100 k gate to GND there; 100N03A (UMW, TO-252, logic level); SS34 across the magnet. Firmware v5: LEDC PWM 20 kHz, 100 % for 300 ms then hold at 12 V average (duty = 12 / battery V, `set magv`), off after 30 s on (`mag on/off`). Low-side switch only: no reverse release pulse possible |
 | 2 | Battery voltage (ADC1_CH1) | divider 100 k / 15 k on the power board. Firmware v5: read every 100 ms, averaged over ~8; `event battery low` below 14.8 V, `event battery stop` + moves refused below 14.0 V; under 5 V = no battery (USB bench), guard off |
 | 42 | Stop sense | high = drive bus on (divider 100 k / 22 k on the power board) |
 | 41 | Servo PWM (MG996R) | LEDC, 50 Hz (14 bit); 1 k in series on the power board; servo on its own 5 V rail. Firmware v5: `servo <deg 0..180>` or `servo <us 500..2500>`, slew 1500 us/s; no pulse until the first command |

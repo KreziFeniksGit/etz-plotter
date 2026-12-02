@@ -53,6 +53,8 @@ struct Cfg {
   float magHold, magKickMs, magMaxS;               // %, ms at 100 %, s on-time guard (0 = off)
   float batLow, batStop;                           // V (0 = off)
   float wristTurn;                                 // deg either side of the mark the wrist may go (magnet leads coil)
+  // new fields go at the END only: a profile saved by older firmware loads, and the new fields keep their defaults
+  float magV;                      // magnet rated volts (NK25/11: 12) on the battery: hold duty x magV / battery V; 0 = no scaling
 };
 constexpr uint32_t CFG_MAGIC = 0xE7202605;
 // motors (wiring.md section 4): X/Y StepperOnline 17HS16-2004S1 rated 2.0 A, wrist 17HS4023S rated 0.7 A.
@@ -70,9 +72,10 @@ const Cfg DEFAULTS = {CFG_MAGIC, sizeof(Cfg), {
   {0.0f, 0.0f}, {-1.0f, -1.0f},
   25.0f, 2.0f, 3.0f, 25.0f,
   500.0f, 2500.0f, 1500.0f,
-  40.0f, 150.0f, 30.0f,
+  100.0f, 300.0f, 30.0f,
   14.8f, 14.0f,
-  360.0f};
+  360.0f,
+  12.0f};
 Cfg cfg = DEFAULTS;
 char profileName[16] = "defaults";
 
@@ -200,8 +203,10 @@ void applyAxis(Axis &a) {
 void applyAll() { for (auto &a : axes) applyAxis(a); }
 
 bool loadProfile(const char *name) {
-  Cfg c;
-  if (!Settings::load(name, &c, sizeof c) || c.magic != CFG_MAGIC || c.size != sizeof c) return false;
+  Cfg c = DEFAULTS;                // an older (shorter) profile keeps the defaults of the fields added after it
+  size_t n = Settings::loadUpTo(name, &c, sizeof c);
+  if (n < offsetof(Cfg, magV) || c.magic != CFG_MAGIC || c.size != n) return false;
+  c.size = sizeof c;
   cfg = c;
   strlcpy(profileName, name, sizeof profileName);
   applyAll();
@@ -322,6 +327,15 @@ void heatGuard(float dt) {
 // battery: the average of the last ~8 readings (100 ms apart) against two thresholds. The divider sits before the
 // stop button, so pressing stop does not look like a flat battery. Below VBAT_NONE no battery is connected
 // (bench on USB): nothing is refused, and the average starts again when one appears (no false "stop" while it rises).
+// magnet hold duty: the 12 V magnet runs straight from the battery (14..16.8 V) through the PWM MOSFET. At 20 kHz the
+// coil smooths the current, so duty x battery V acts as the coil voltage: scale so 100 % hold = magV on the coil.
+// The kick stays at 100 % (up to 1.4x rated volts for a fraction of a second: normal over-drive for a pick).
+uint8_t magHoldPct() {
+  float v = vbatAvg.value();
+  if (cfg.magV <= 0 || vbatN < 8 || v <= cfg.magV) return (uint8_t)cfg.magHold;
+  return (uint8_t)lroundf(cfg.magHold * cfg.magV / v);
+}
+
 void batteryGuard() {
   float raw = batteryVolts();
   if (raw < VBAT_NONE) { vbatAvg.reset(); vbatN = 0; batState = 0; return; }
@@ -373,7 +387,7 @@ void service() {
   if (lift.update()) Serial.print("event servo done\r\n");      // routine: not in the black box
   if (magnet.update()) event("magnet timeout");
   if (startBtn.update(digitalRead(PIN_START)) && startBtn.level() == LOW) event("start");
-  if (now - lastVbat >= VBAT_MS) { lastVbat = now; batteryGuard(); }
+  if (now - lastVbat >= VBAT_MS) { lastVbat = now; batteryGuard(); magnet.setHold(magHoldPct()); }
   if (streamMs && now - lastStream >= streamMs) { lastStream = now; printJson(); }
   if (wdMs && !wdTripped && now - lastCmd > wdMs) {  // laptop silent: stop everything
     stopAll(); wdTripped = true;
@@ -705,6 +719,7 @@ const Param PARAMS[] = {
   {"maghold", &cfg.magHold, 0, 100, "magnet hold power, %"},
   {"magkick", &cfg.magKickMs, 0, 2000, "magnet full power at switch-on, ms"},
   {"magmax", &cfg.magMaxS, 0, 600, "magnet on-time guard, s (0 = off)"},
+  {"magv", &cfg.magV, 0, 25, "magnet rated volts on the battery (hold scaled to it), 0 = no scaling"},
   {"batlow", &cfg.batLow, 0, 25, "battery low warning, V (0 = off)"},
   {"batstop", &cfg.batStop, 0, 25, "battery stop, V (0 = off)"},
   {"wristturn", &cfg.wristTurn, 0, 3600, "wrist may go this far either side of the mark, deg (0 = no limit)"},
@@ -864,7 +879,7 @@ void command(bool fromQueue) {
     con.reply("ok servo %u (%.1f deg)", us, (us - 500.0f) * 180.0f / 2000.0f); return;
   }
   if (con.is(0, "mag")) {
-    if (con.is(1, "on")) magnet.on(cfg.magKickMs, cfg.magHold, cfg.magMaxS);
+    if (con.is(1, "on")) magnet.on(cfg.magKickMs, magHoldPct(), cfg.magMaxS);
     else if (con.is(1, "off")) magnet.off();
     else { con.reply("err mag on|off"); return; }
     con.reply("ok mag %s", con.word(1)); return;
