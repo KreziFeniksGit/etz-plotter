@@ -35,6 +35,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, 'out')
 H_TABLE = M.CHECKER_H            # magnet face height that puts a held checker on the table
 MIN_DOTS = 6                     # a photo with fewer indexed dots uses the camera model instead of its own dots
+BAD_EVENTS = ('CRASH', 'HOT ', 'battery stop', 'no answer', 'q stopped', 'watchdog')   # -> stop everything, abort
 
 
 def h3(A):
@@ -92,46 +93,114 @@ class BoomApp(App):
         c = self.cal
         self.K = np.array(c['bcam_K'], float).reshape(3, 3) if c.get('bcam_K') else None
         self.dist = np.array(c['bcam_dist'], float) if c.get('bcam_dist') else None
-        self.G = np.array(c['bcam_G'], float).reshape(3, 3) if c.get('bcam_G') else None   # px -> axis mm at Y = 0
-        self.e = np.array(c.get('bcam_e', [0.0, 1.0]), float)                               # axis mm per Y mm (~ (0, 1))
         self.band = c.get('bcam_band')                                                      # clear rows [v0, v1]
         self.Tfa = None                    # field mm -> axis mm (2x3) for the sheet as it lies now
-        self.Hf = np.array(c['bcam_Hf'], float).reshape(3, 3) if c.get('bcam_Hf') else None   # calib sheet only
+        # camera model, measured on the calib sheet: at Y = ay a pixel sees calib-sheet field point
+        #   Hc(ay)(px) + (ay - yref) * ef, Hc interpolated from a table of the calib photos (the camera may tilt a
+        #   little as the carriage runs along Y: each Y gets its own measured model)
+        self.tab = [(r[0], np.array(r[1:], float).reshape(3, 3)) for r in c.get('bcam_tab', [])]
         self.ef = np.array(c['bcam_ef'], float) if c.get('bcam_ef') else None
         self.yref = c.get('bcam_yref', 0.0)
+        self.A = np.array(c['bcam_A'], float).reshape(2, 3) if c.get('bcam_A') else None   # calib sheet -> axis mm
+        self.abort = None                  # bad event text: everything stopped, the command is aborted
 
     # ------------------------------------------------------------ board
-    def axis(self):
-        """axis positions (mm) now, from a fresh status line"""
+    def pump(self):
+        """board lines to the log; a crash, a driver without power, the battery or the watchdog = abort: stop all"""
+        while not self.link.log.empty():
+            kind, text = self.link.log.get()
+            if kind == 'rx' and text.startswith('event'):
+                self.events.put(text)
+                if self.abort is None and any(b in text for b in BAD_EVENTS):
+                    self.abort = text
+                    self.link.send('stop')
+                    self.log('  ABORT: %s -> stop sent, everything stopped' % text)
+            if kind != 'tx':
+                self.log('  ' + text)
+
+    def check(self):
+        self.pump()
+        if self.abort:
+            raise RuntimeError('aborted (%s). Check the machine; after a crash zero X and Y again at their ends' % self.abort)
+
+    def run(self, lines, timeout=60.0):
+        self.check()
+        while not self.events.empty():
+            self.events.get()
+        self.link.send('qclear')
+        for l in lines:
+            self.link.send('q ' + l)
+        self.link.send('qrun')
+        t_end = time.time() + timeout / self.speed
+        while time.time() < t_end:
+            self.check()
+            try:
+                e = self.events.get(timeout=0.02)
+            except queue.Empty:
+                continue
+            if 'q done' in e:
+                return
+        self.link.send('stop')
+        raise RuntimeError('timeout: the move did not finish (stop sent)')
+
+    def status(self):
+        """a fresh status line with no motor running"""
         t0 = time.time()
         while time.time() - t0 < 3.0:
+            self.check()
             s = self.link.state
             if s and self.link.state_time > t0 and not any(a['run'] for a in s['ax']):
-                break
+                return {a['n']: a for a in s['ax']}
             time.sleep(0.01)
-        else:
-            raise RuntimeError('no fresh status from the board (is it connected?)')
-        ax = {a['n']: a for a in s['ax']}
+        raise RuntimeError('no fresh status from the board (is it connected?)')
+
+    def axis(self):
+        """axis positions (mm) now"""
+        ax = self.status()
         return ax['x']['pos'] / self.cal['steps_per_mm_x'], ax['y']['pos'] / self.cal['steps_per_mm_y']
 
     def servo(self, h):
         return 'servo %d' % round(M.servo_us(h, self.cal))
 
     def move(self, ax, ay, extra=()):
-        """carry height, then a straight line to axis (ax, ay) (clamped to the travel), then the extra queue lines"""
+        """carry height, then a straight line to axis (ax, ay) (clamped to the travel), then the extra queue lines.
+        Refused until X and Y are zeroed (the board's soft limits then guard the ends too)."""
+        st = self.status()
+        if not (st['x'].get('homed') and st['y'].get('homed')):
+            raise RuntimeError('X and Y are not zeroed: move each to its zero end by hand / with m, then `zero x`, '
+                               '`zero y` (new firmware: that also turns the end limits on)')
         ax = min(max(ax, 0.0), self.cal['travel_x']); ay = min(max(ay, 0.0), self.cal['travel_y'])
         self.run([self.servo(self.cal['h_carry']), 'linemm %.2f %.2f' % (ax, ay)] + list(extra))
         time.sleep(0.4 / self.speed)                  # the boom stops shaking
+        self.check()
         return ax, ay
 
     def photo(self):
         ax, ay = self.axis()
-        return Photo(self.grab(), ay, self)
+        p = Photo(self.grab(), ay, self)
+        self.check()
+        return p
 
     # ------------------------------------------------------------ camera model
+    def Hc(self, ay):
+        """table model at Y = ay: linear between the two nearest calib photos, the end one beyond"""
+        ys = [t[0] for t in self.tab]
+        if ay <= ys[0]:
+            return self.tab[0][1]
+        if ay >= ys[-1]:
+            return self.tab[-1][1]
+        i = int(np.searchsorted(ys, ay))
+        (y0, H0), (y1, H1) = self.tab[i - 1], self.tab[i]
+        t = (ay - y0) / (y1 - y0)
+        return (1 - t) * H0 + t * H1
+
+    def Hcal(self, ay):
+        """px -> calib-sheet field mm, photo at Y = ay"""
+        return tr((ay - self.yref) * self.ef) @ self.Hc(ay)
+
     def Gk(self, ay):
         """px -> axis mm for a photo taken at Y = ay"""
-        return tr(ay * self.e) @ self.G
+        return h3(self.A) @ self.Hcal(ay)
 
     def clear(self, p):
         """pixels in the clear band (above the wrist)"""
@@ -142,7 +211,7 @@ class BoomApp(App):
     def look(self):
         p = self.photo()
         guess = seed = None
-        if self.Tfa is not None and self.G is not None:
+        if self.Tfa is not None and self.A is not None:
             guess = np.linalg.inv(self.Gk(p.ay)) @ h3(self.Tfa)           # field -> axis -> px
             h, w = p.img.shape[:2]
             seed = apply(np.linalg.inv(guess), [(w / 2, h / 3)])[0]
@@ -187,8 +256,10 @@ class BoomApp(App):
                 p.index(guess, apply(near.H, [(w / 2, h / 3)])[0] + d)
             else:
                 p.index()
+            os.makedirs(os.path.join(OUT, 'calib'), exist_ok=True)
+            cv2.imwrite(os.path.join(OUT, 'calib', 'y%03d.jpg' % round(p.ay)), cv2.resize(G.draw(p.raw, p.dots, p.known), (960, 540)))
             if p.H is None:
-                self.log('  Y %.0f: only %d dots matched, photo skipped' % (p.ay, len(p.known))); continue
+                self.log('  Y %.0f: only %d dots matched, photo skipped (past the end of the sheet?)' % (p.ay, len(p.known))); continue
             views.append(p)
             if len(views) >= 2:                                    # field mm the picture moves per Y mm
                 c = np.array([(q.img.shape[1] / 2, q.img.shape[0] / 3) for q in views[:1]])
@@ -198,35 +269,55 @@ class BoomApp(App):
             self.log('  Y %.0f: %d dots' % (p.ay, len(p.known)))
         if len(views) < 3:
             raise RuntimeError('too few good photos (%d): is the sheet empty and lit?' % len(views))
-        # 3. lens from all photos, then the camera model: field = Hf(px) + (Y - yref) * ef
+        # 3. lens from all photos, then a straight-line camera model: field = Hf(px) + (Y - yref) * ef
         h, w = views[0].raw.shape[:2]
         rms, self.K, self.dist = G.lens_fit([q.pairs() for q in views], (w, h))
-        U, Fm, Y = [], [], []
+        per = []                                                   # (ay, undistorted px, field mm)
         for q in views:
             src, px = q.pairs()
-            U.append(G.undistort_pts(px, self.K, self.dist)); Fm.append(src); Y.append(np.full(len(src), q.ay))
-        U, Fm, Y = np.vstack(U), np.vstack(Fm), np.concatenate(Y)
+            per.append((q.ay, G.undistort_pts(px, self.K, self.dist), src))
+        U = np.vstack([p[1] for p in per]); Fm = np.vstack([p[2] for p in per])
+        Y = np.concatenate([np.full(len(p[2]), p[0]) for p in per])
         yref = float(Y.mean())
         for _ in range(6):                    # alternate: picture model with the motion fixed, then the motion
             Hf, _ = cv2.findHomography(U, Fm - np.outer(Y - yref, ef))
             ef = np.linalg.lstsq((Y - yref)[:, None], Fm - apply(Hf, U), rcond=None)[0][0]
         Hf, _ = cv2.findHomography(U, Fm - np.outer(Y - yref, ef))
-        err = np.hypot(*(Fm - np.outer(Y - yref, ef) - apply(Hf, U)).T)
+        # 4. each photo's own model (the camera may tilt a little along Y): a table, interpolated between photos
+        tab, ctr = [], np.array([[w / 2, h / 3]])
+        self.log('  Y      dots  own fit  straight-line model  drift of the picture centre')
+        for ay, u, f in per:
+            Hk, _ = cv2.findHomography(u, f)
+            own = np.hypot(*(apply(Hk, u) - f).T).max()
+            line = np.hypot(*(apply(Hf, u) + (ay - yref) * ef - f).T).max()
+            Hck = tr(-(ay - yref) * ef) @ Hk
+            Hck = Hck / Hck[2, 2]
+            drift = np.linalg.norm(apply(Hck, ctr)[0] - apply(Hf, ctr)[0])
+            bad = own > 1.5 or drift > 8.0
+            self.log('  %5.0f  %3d   %5.2f mm  %5.2f mm            %5.2f mm%s' % (ay, len(u), own, line, drift,
+                     '   <- left out (dots matched wrong?)' if bad else ''))
+            if not bad and all(abs(ay - t[0]) > 2.0 for t in tab):
+                tab.append((ay, Hck))
+        if len(tab) < 2:
+            raise RuntimeError('too few good photos for the camera model (pictures: laptop/out/calib/)')
+        tab.sort(key=lambda t: t[0])
         v1 = min(h, float(U[:, 1].max()) + 0.5 * F.CELL * self.px_mm(Hf, U))
         self.band = [0.0, round(v1, 1)]
-        self.Hf, self.ef, self.yref = Hf, ef, yref
+        self.tab, self.ef, self.yref, self.A = tab, ef, yref, None
         c = self.cal
+        for k in ('bcam_G', 'bcam_e', 'bcam_Hf', 'bcam_A'):           # older / now invalid (the sheet may have moved)
+            c.pop(k, None)
         c.update(bcam_K=[round(float(x), 4) for x in self.K.flatten()], bcam_dist=[round(float(x), 6) for x in self.dist.ravel()],
                  bcam_band=self.band, bcam_size=[w, h], bcam_x=bx,
-                 bcam_Hf=[float(x) for x in Hf.flatten()], bcam_ef=[float(x) for x in ef], bcam_yref=yref)
+                 bcam_tab=[[float(a)] + [float(x) for x in H.flatten()] for a, H in tab],
+                 bcam_ef=[float(x) for x in ef], bcam_yref=yref)
         M.save_cal(c)
-        self.log('calib: %d photos, %d dots; lens k1 %.3f k2 %.3f (%.2f px rms)' % (len(views), len(U), self.dist.ravel()[0],
-                                                                                  self.dist.ravel()[1], rms))
-        self.log('  camera model fits every dot within %.2f mm (rms %.2f); %.1f px/mm' % (err.max(), np.sqrt((err ** 2).mean()),
-                                                                                        self.px_mm(Hf, U)))
-        self.log('  the picture moves %.3f field mm per Y mm (1.000 = Y steps/mm right: real Y steps/mm %.2f)' % (
-            np.linalg.norm(ef), c['steps_per_mm_y'] / np.linalg.norm(ef)))
-        self.log('  clear band: picture rows 0..%.0f of %d (below = the wrist). Next: offset' % (v1, h))
+        self.log('calib: %d photos (%d in the table), %d dots; lens k1 %.3f k2 %.3f (%.2f px rms); %.1f px/mm' % (
+            len(views), len(tab), len(U), self.dist.ravel()[0], self.dist.ravel()[1], rms, self.px_mm(Hf, U)))
+        self.log('  the picture moves %.3f field mm per Y mm (1.000 = Y steps/mm right: real Y steps/mm %.2f, '
+                 'IF the print is exact: check mark 27 to 28 = 224 mm with a ruler)' % (
+                     np.linalg.norm(ef), c['steps_per_mm_y'] / np.linalg.norm(ef)))
+        self.log('  clear band: picture rows 0..%.0f of %d (below = the wrist). Photos: laptop/out/calib/. Next: offset' % (v1, h))
         self.move(bx, ym)
 
     def px_mm(self, Hf, U):
@@ -251,7 +342,7 @@ class BoomApp(App):
         return min(found, key=lambda f: math.dist(f, expect)) if expect is not None else found[0]
 
     def offset(self):
-        if self.Hf is None or self.K is None:
+        if not self.tab or self.K is None:
             raise RuntimeError('run calib first')
         tx, ty = self.cal['travel_x'], self.cal['travel_y']
         bx = self.cal.get('bcam_x', 0.0)
@@ -268,8 +359,7 @@ class BoomApp(App):
                     continue
                 self.move(bx, ay + d)
                 p = self.photo()
-                Hpf = tr(-(self.yref - p.ay) * self.ef) @ self.Hf   # the calib sheet has not moved
-                q = self.find_disc(p, Hpf)
+                q = self.find_disc(p, self.Hcal(p.ay))             # the calib sheet has not moved
                 if q is not None:
                     seen, dy = q, d; break
             if seen is None:
@@ -286,9 +376,8 @@ class BoomApp(App):
         sx, sy = np.linalg.norm(L[:, 0]), np.linalg.norm(L[:, 1])
         ang = math.degrees(math.acos(np.dot(L[:, 0], L[:, 1]) / sx / sy))
         cy = A[:, :2] @ self.ef                                    # camera motion per Y mm, in axis mm (~ (0, 1))
-        G0 = tr(-self.yref * cy) @ h3(A) @ self.Hf                 # px -> axis mm at Y = 0
-        self.G, self.e = G0, cy
-        self.cal.update(bcam_G=[float(x) for x in G0.flatten()], bcam_e=[float(x) for x in cy])
+        self.A = A
+        self.cal.update(bcam_A=[float(x) for x in A.flatten()])
         M.save_cal(self.cal)
         self.log('offset: the 4 drops fit within %.2f mm (rms %.2f) (saved)' % (emax, erms))
         self.log('  X: 1 mm commanded = %.3f mm real -> real X steps/mm %.2f (set %.2f)' % (sx, self.cal['steps_per_mm_x'] / sx,
@@ -301,11 +390,11 @@ class BoomApp(App):
 
     def sweep(self):
         """photos along the whole Y travel, spaced by 3/4 of the clear band"""
-        if self.G is None or self.K is None:
+        if self.A is None or self.K is None or not self.tab:
             raise RuntimeError('run calib and offset first')
         bx = self.cal.get('bcam_x', 0.0)
         w, h = self.cal['bcam_size']
-        a = apply(self.G, [(w / 2, self.band[0]), (w / 2, self.band[1])])
+        a = apply(self.Gk(self.yref), [(w / 2, self.band[0]), (w / 2, self.band[1])])
         step = max(10.0, 0.75 * abs(a[1, 1] - a[0, 1]))
         ty = self.cal['travel_y']
         n = max(1, math.ceil(ty / step))
@@ -425,6 +514,8 @@ class BoomApp(App):
         c = line.strip().split()
         if not c:
             return
+        self.pump()
+        self.abort = None                  # a new command starts clean (a crash still needs X / Y zeroed again)
         try:
             if c[0] in ('look', 'calib', 'offset', 'scan'):
                 getattr(self, c[0])()

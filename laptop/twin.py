@@ -476,7 +476,13 @@ class Twin:
             if c == 'r': self._start(n, x['p1'] + float(a[1]) * STEPS_PER_REV); r('ok r ' + n); return
             if c == 'm': self._start(n, x['p1'] + int(a[1])); r('ok m ' + n); return
             if c == 'g': self._start(n, int(a[1])); r('ok g ' + n); return
-            if c == 'zero': x.update(p0=0.0, p1=0.0, T=0.0, lost=0); r('ok zero ' + n); return
+            if c == 'zero':                     # firmware: a hand zero counts as homed (soft limits on), 2 Dec
+                x.update(p0=0.0, p1=0.0, T=0.0, lost=0)
+                if n in self.limits:
+                    x.update(homed=1); r('ok zero %s (soft limits on: %.0f..%.0f mm)' % (n, *self.limits[n]))
+                else:
+                    r('ok zero ' + n)
+                return
             if c == 'cur': x['mA'] = min(int(a[1]), x['rated']); r('ok cur %s %s' % (n, x['mA'])); return
             if c == 'hold': x['hold'] = int(a[1]); r('ok hold %s %s' % (n, a[1])); return
             if c == 'on': x.update(on=1, sleep=0); r('ok on ' + n); return

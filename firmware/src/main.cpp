@@ -1000,8 +1000,15 @@ void command(bool fromQueue) {
     a->mot.moveTo(t);
     con.reply("ok %s %s", con.word(0), a->name); return;
   }
-  // zero: position trusted again, but not homed (soft limits off until "home")
-  if (con.is(0, "zero")) { a->mot.setPosition(0); a->lost = false; a->homed = false; con.reply("ok zero %s", a->name); return; }
+  // zero: position trusted again. No home switches yet (2 Dec): Egor zeroes X and Y by hand at the switch end, so a
+  // zero counts as homed and the soft limits apply from now on (before: limits only after "home", and a move ran
+  // past the Y end of travel)
+  if (con.is(0, "zero")) {
+    a->mot.setPosition(0); a->lost = false; a->homed = true;
+    if (a - axes < 2) con.reply("ok zero %s (soft limits on: %.0f..%.0f mm)", a->name, cfg.minMm[a - axes], cfg.maxMm[a - axes]);
+    else con.reply("ok zero %s", a->name);
+    return;
+  }
   if (con.is(0, "tune")) {
     if (anyMoving()) { con.reply("err stop the motors first"); return; }
     busy = "tune"; abortReq = false;

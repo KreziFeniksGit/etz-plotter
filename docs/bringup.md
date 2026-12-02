@@ -91,7 +91,13 @@ remove the stopper - the block could run off the rail and lose its balls.
 - **Boom camera (2 Dec, glued on the X idler bracket):** `python laptop/boom_cam.py COM5 0`, then `calib` (empty
   sheet) -> `offset` (one checker on the magnet) -> `scan` -> `goto Д1` etc. (`laptop/README.md`). Note what calib and
   offset print: real X / Y steps/mm, the X-Y angle, how well the dots fit. Pass: `goto` puts the magnet within 1 mm of
-  the cell centres all over the field. Not yet run on the plotter.
+  the cell centres all over the field.
+  **First calib run (2 Dec):** worked through the sweep, but a move ran past the Y end (the board had no limits: they
+  only came on after `home`, and there are no switches yet), and the app kept moving after Egor hit the stop.
+  Fixed: `zero x` / `zero y` now turn the soft limits on (flash the new firmware), the app refuses to move until X and Y
+  are zeroed, and any CRASH / driver without power / battery stop / watchdog / HOT event sends `stop` and aborts the
+  command. The dot fit was 4.1 mm (too loose): calib now keeps one model per Y position (the camera may tilt along Y),
+  prints each photo's fit and saves the photos in `laptop/out/calib/`. Dots end past Y ~200 (end of the sheet).
 - First photo (2 Dec): the whole field width in one picture (~8 px/mm), the wrist hides the bottom third; lens
   correction from the grid dots brings the worst dot from 1.5 to 0.33 mm. Mark 27 has only ~13 mm spare at the
   picture edge (a sheet pushed 5 mm and turned 3 deg may lose it; the dots still locate the sheet).
