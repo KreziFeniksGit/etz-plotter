@@ -97,6 +97,9 @@ remove the stopper - the block could run off the rail and lose its balls.
 - Before every power-on set the wrist to its mark by hand (no home sensor). `wrist 0` must then point it at the mark.
 
 ## 9. Camera (after the camera is chosen)
+- **Boom camera mount (v2.20):** print `camera_mount`, heat-set 2 inserts in the X idler end cap's +x face (already
+  printed bracket: drill 4 mm, 6.5 deep at the model positions), 2x M3x12 through the mount's tunnels (long 2.5 mm key),
+  board with 3x M3x16 + nut. Then redo `calib` and `offset`: the camera moved from the glued spot.
 - **Boom camera (2 Dec, glued on the X idler bracket):** `python laptop/boom_cam.py COM5 0`, then `calib` (empty
   sheet) -> `offset` (one checker on the magnet) -> `scan` -> `goto Д1` etc. (`laptop/README.md`). Note what calib and
   offset print: real X / Y steps/mm, the X-Y angle, how well the dots fit. Pass: `goto` puts the magnet within 1 mm of

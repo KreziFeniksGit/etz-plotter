@@ -13,12 +13,14 @@ Status: `printed` / `REPRINT` (model changed since) / `-` (not printed yet).
 | 1 | `y_motor_mount` | 1 | printed | v2.15+ | 24 Nov | |
 | 1 | `y_idler_bracket` | 1 | printed | v2.15+ | 24 Nov | |
 | 1 | `y_idler_slider` | 1 | printed | v2.15+ | 24 Nov | |
-| 1 | `y_carriage` | 1 | **REPRINT** | v2.15+ | 24 Nov | v2.19: Egor's 4 gussets at the post socket; if you already printed your own v2.19 file, mark it printed |
+| 1 | `y_carriage` | 1 | **REPRINT** | v2.15+ | 24 Nov | v2.20: flat plate, the socket moved to `post_foot`; 4 inserts on top + 2 pins (the post comes off with 4 screws) |
+| 2 | `post_foot` | 1 | - | | | v2.20 new: the post socket (with the v2.19 gussets) on a flange; 4 M3 x 12 into the carriage |
 | 1 | `y_belt_clamp` | 1 | printed | v2.15+ | 24 Nov | |
 | 1 | `y_belt_spacer` | 1 | printed | v2.15+ | 24 Nov | |
 | 2 | `post_cap` | 1 | - | | | |
 | 2 | `x_motor_mount` | 1 | - | | | |
-| 2 | `x_idler_bracket` | 1 | - | | | v2.18/v2.19 (Egor): clamp wall with 2 M3 + T-nuts on the boom's -y face (no M5 into the boom end), notch for the 255 mm rail |
+| 2 | `x_idler_bracket` | 1 | - | | | v2.18/v2.19 (Egor): clamp wall with 2 M3 + T-nuts on the boom's -y face (no M5 into the boom end), notch for the 255 mm rail. v2.20: 2 insert holes in the end cap's +x face for the camera mount (already printed: drill 4 mm, 6.5 deep, heat-set 2 inserts) |
+| 2 | `camera_mount` | 1 | - | | | v2.20 new: boom camera holder on the X idler end cap; prints standing on its +x end |
 | 2 | `x_idler_slider` | 1 | - | | | |
 | 2 | `wrist_wrist_carriage` | 1 | - | | | |
 | 2 | `wrist_x_belt_riser` | 1 | - | | | changed in v2.17; also the belt grip test |

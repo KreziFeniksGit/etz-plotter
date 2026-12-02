@@ -1,10 +1,10 @@
 # Project status and history
 
-Last update: 1 Dec 2026 (v2.19: Egor's own part changes ported into the scripts - X idler clamp wall + rail notch, Y carriage gussets, X rail 255).
+Last update: 2 Dec 2026 (v2.20: boom camera mount on the X idler end cap; post foot, the post comes off the Y carriage with 4 screws).
 
 ## Where we are
 The whole device is modelled in FreeCAD (Python scripts), checked and exported:
-- 24 printed parts (15 frame + 9 wrist module), all pass the DFM rules, STEP in `out/printed/`.
+- 26 printed parts (17 frame + 9 wrist module), all pass the DFM rules, STEP in `out/printed/`.
 - FEA of the load-carrying printed parts (`tools/fea.py`, `out/fea.json`) and a backlash budget: `docs/stiffness_review.md`.
 - Whole device STEP + FCStd in two poses (parked, working), coloured, grouped tree.
 - Real cable chains (rebuilt per pose), cable harness tubes, wiring map (`wiring.md`).
@@ -24,7 +24,15 @@ The whole device is modelled in FreeCAD (Python scripts), checked and exported:
 - Parts checklist with shop links for the teacher: artifact "ETZ Plotter Parts" (https://claude.ai/artifact/M8HTCgmFh44aH4F9nQc8U6).
 - 3D build-steps page (new account, 21 Oct): https://claude.ai/artifact/S7toKVhgE4pYoQYChNBrtc. The old Parts checklist link belonged to the old account.
 
-## Check results (full run 2 Dec 2026, v2.19; same results as v2.17 unless noted)
+## Check results (full run 2 Dec 2026, v2.20; same results as v2.17 unless noted)
+- v2.20: whole-device run clean (static_park {}, 54-pose sweep, 16-pose fastener sweep, detailed models, every printed
+  part DFM thin 0 / sharp 0 / overhang 0; post_foot min wall 3.98, camera_mount 2.42), parked in zones. The first run
+  found 3 touches, fixed: Y carriage zip tie in the foot flange (tie + bundle 2.5 mm to +x), a socket bolt head in the
+  X motor cable (cable lifted to z 90), the -x camera board screw head on the wrist chain post at PXB 452 (board 1.5 mm
+  higher, button heads). Assembly simulation 0 problems; FEA all ok (Y carriage under the foot: 0.006 deg, magnet
+  0.04 mm); stability: tipping 18.4 m/s2, worst rail moment 2.05 N m, sag <= 0.19 mm. 125 fasteners. Export +
+  verify_step ok (554 valid solids). Lowest part over the field at face 5 is now the shelf, 36 mm (no lens there).
+  The post foot itself is not in the FEA (only the carriage under it).
 - v2.19: whole-device run clean (static_park {}, 54-pose sweep, fasteners, detailed models, every printed part DFM thin 0 / sharp 0 / overhang 0), assembly simulation 0 problems, FEA all ok (X idler with the clamp wall: tilt 0.113 deg, 6.3 MPa), stability: tipping needs 19.1 m/s2, worst rail moment 1.92 N m, sag <= 0.20 mm. 119 fasteners in the model. Export + verify_step ok (538 valid solids).
 
 ### Previous full run (24 Nov 2026, v2.17)
@@ -54,6 +62,14 @@ The whole device is modelled in FreeCAD (Python scripts), checked and exported:
 - v2.5 (11 Oct): zip ties and wrist cables. The zip-tie slot pairs were turned 90 deg (a tie could not wrap the cable): `zip_pair` now puts the slots either side of the cable. 10 ties modelled (`W.ZIPS`, `frame.ZIPS`, post ties, 2 round the top arm). Wrist harness drawn and rebuilt per pose (`W.harness_paths`, `cables.wrist_harness`): camera, hall, stepper leads -> end plate -> top arm -> under the X block; servo lead under the carriage plate. Hall lead hole moved: it came up under the stepper; the sensor now sits leads-down and its leads run under the shelf to a hole beside the end plate. All wrist cables stay inside zone 2 when parked (y < 79.9). Spare tie slots with no cable removed (Y motor mount, Y idler bracket, X motor mount). Controller switched to the ESP32-S3-DevKitC-1 N16R8 (Egor): board in the model, new pin map in wiring.md (avoids strapping, flash, PSRAM and USB pins).
 - v2.6 (11 Oct): Egor's STEP models in `vendor/` (MG996R, 25T aluminium arm horn, 11HS12-0674S, 17HS16-2004S1; 684 open bearing and MGN12 meshes kept for reference). Export uses them; `world(detail=True)` and `assembly.py` `detailed_*` checks re-check with them. MG996R fitted from its model: case 40.4 x 20, tab holes 48.4 apart (M2 bolts + large washers, M3 left 2 mm of plastic), rib grooves under the tabs, servo plate moved to y 3.56 so the arm stays at y 20, lead exits at the spline end. Top arm: centre screw + one M3 into the horn at r 24 (lightening slot starts at x 31, arm ties at x 36/56). Y motor turned so its lead stub points +y (it hit the battery). TMC2209s were drawn 10 mm wide at 11 mm pitch (real 15.3): now a 2 x 2 grid on female headers. Generated models: ESP32 board with module, USB-C and headers; regulators; DRV5023 body; flag magnet.
 - v2.7 (12 Oct): Egor's review request (sag, bending, backlash, open belts; photos of the motor mounts). New `tools/fea.py` (gmsh + CalculiX): x_idler_bracket failed (0.65 deg idler tilt, 14 MPa) and x_motor_mount was borderline (0.2 deg). x_motor_mount: 6 mm plate, flanges, arms also bolted to the post's -x face (0.025 deg). y_motor_mount: 6 mm plate, base both sides, 4 gussets, 4 fixed screws, no slots. Both idlers on sliders pushed by an M3 screw in a lug. The X side plate and slider sit above z 155: the wrist harness passed through the old plate at X 380..400 (the sweep never sampled there). Open belts: Y clamp 30 mm / 3 screws, X clamp 42 mm / 3 screws, ends meet over the middle screw. Backlash budget 0.11 mm (Y), 0.07 mm (X) (`stability.json`). Y motor cable rerouted round the new base. Hall sensor, flag magnet, their pocket, lead and coupon D1 pockets removed (Egor); D1 is now `tol_D1_press_bearing`.
+- v2.20 (2 Dec): Egor: (1) a real mount for the glued boom camera; (2) the post must come off the Y axis easily but stay
+  strong. (1) `camera_mount` (new printed part) on the X idler bracket's end cap, 2x M3x12 into 2 Ruthex inserts in the
+  cap's +x face (no free boom face near the end: rail below, chain on top, idler clamp wall + T-nuts on -y). Board on the
+  top plate, long side along x, lens down at (499, 14); the upright is outside the view cone; all inside the parking zone
+  (x <= 542, y 2.5..61). Wrist shelf camera tab / holes / spacers removed (`W.CAMERA_ON_SHELF = False`). (2) Post socket
+  (with the v2.19 gussets) moved into a new part `post_foot`: 6 mm flange, 4x M3x12 from above into inserts in the Y
+  carriage, 2 printed pins on the carriage (round hole + slot in the foot) so it goes back in the same place. Y carriage
+  = flat plate (REPRINT). X motor cable and Y carriage bundle rerouted over the flange. Checks: see "Check results".
 - v2.18 / v2.19 (1 Dec): Egor's own STEP changes ported into the scripts. (1) X idler bracket (v2.18): a 4.5 mm clamp wall on the boom's -y face (x 434..479) with 2x M3x10 into M3 drop-in T-nuts in the boom slot; it replaces the M5 end bolt. Belt window through the wall, r 1.6 relief where the boom end corner sits. (2) X idler bracket (v2.19): notch in the end cap for the X rail end. (3) Y carriage (v2.19): 4 gussets at the post socket (REPRINT). (4) X rail 255 mm (Egor's cut); rail holes keep >= 10 mm from each end (first hole at x 244, VERIFY on the cut rail). Small relief grooves keep DFM clean. Checks: see "Check results".
 - v2.17 (24 Nov): X reach fixed without a longer rail (Egor: MGN12 250 and boom 270 stay). The old travel left cells up to 11.9 mm out of reach with the sheet at the ETZ limits. (1) X belt riser + clamp moved 13 mm to -x (X_BELT_GAP -32), so PXB goes to 452 (X block 4 mm from the rail end). (2) The machine stands 13 mm further from the field (`frame.FIELD_DX`; polygon x = machine x - 13; plywood -x edge 77 mm from the polygon edge; laptop `machine.py` origin 577.5). Worst ETZ placement needs PXB 288.1..451.1: 1 mm spare each end. (3) X idler bracket: lug 444..453 (clamp clearance), end cap top lowered to the boom top so the chain passes over it. (4) X chain 297.5 mm (17 links). (5) Firmware X soft limit 165 mm (boards with saved settings keep 143: reset settings); twin limit 165. At PXB 452 the shelf passes 7 mm beyond the 600 mm edge during the run (allowed). The first idea, a longer shelf, was wrong: it shifts the reach, the field is short at both ends. Also fixed: tools/fea.py used names removed in v2.14 (YM_WOOD, IDLER_WOOD). Checks: full assembly run clean, assembly sim 0 problems, FEA all ok, stability ok, firmware compiles, laptop self-tests pass. Plywood DXF and the other printed parts unchanged.
 - v2.16 (19 Nov): camera DF-1901A (Egor measured: PCB 54 x 19, 3 M3 holes: single 3 mm from one end, pair 14.5 apart 46 mm on; lens d 14 x 23 in the middle). On top of the shelf along y (54 mm does not fit along x without crossing the 600 mm edge), lens down through a 15 mm hole, 3 nylon spacers 4.2x7x3, 3x M3x12 + nut; shelf tab y -18..-3 for the single hole. Under the shelf the 23 mm lens would have been at 18 mm at face 5 (hits a 5-stack); now 30 mm. The 4 M2 camera posts, cable hole and camera zip tie are gone. Wrist review clean, quick assembly run (ETZ_QUICK=wrist) all clean.
@@ -89,6 +105,8 @@ The whole device is modelled in FreeCAD (Python scripts), checked and exported:
    bottom third. App `laptop/boom_cam.py` (calib from the printed grid dots, offset by dropping and re-finding a
    checker, scan by one Y sweep): picture part tested on the real photo, motor parts not yet run. Open: stack parallax,
    the wrist part in CAD (camera now on the idler bracket, not the wrist shelf).
+   **Done in CAD (v2.20, 2 Dec):** printed `camera_mount` on the X idler end cap (2 inserts), lens at (499, 14, ~187);
+   wrist shelf camera removed. Open: camera USB cable route (not modelled), recalibrate after fitting.
    **2 Dec, written without the plotter:** `run.py` drives the boom camera (`BoomCamera`: the boom_cam scan, the sheet
    map measured from every grid dot with the real scale / X-Y angle, `machine.AffineTransform`), `home_at_start`
    (false = no switches, zero by hand) and an optional check scan after the last move (top colour per goal cell,

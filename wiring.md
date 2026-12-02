@@ -83,7 +83,7 @@ Connector pins on the panel (2.54 mm female headers on a small strip board, Egor
 
 | Harness | From -> to | Conductors | Wire |
 |---|---|---|---|
-| `cable_wrist_bundle` | wrist devices -> up the chain post -> X chain | servo 3, wrist stepper 4, magnet 2, distance sensor 5 (3V3, GND, SDA, SCL, XSHUT) = 14, plus the camera's USB cable | 0.14-0.25 mm2 (AWG26-24) silicone; servo leads as supplied |
+| `cable_wrist_bundle` | wrist devices -> up the chain post -> X chain | servo 3, wrist stepper 4, magnet 2, distance sensor 5 (3V3, GND, SDA, SCL, XSHUT) = 14 (camera USB no longer here since v2.20) | 0.14-0.25 mm2 (AWG26-24) silicone; servo leads as supplied |
 | inside `cable_chain_x` | X chain, moving end -> fixed end | same 9 + USB | |
 | `cable_ycar_bundle` | X chain fixed end -> down the post (-y face) -> Y chain moving end | same 9 + USB | zip ties round the post and through the carriage |
 | `cable_x_motor` | X motor -> Y chain moving end | 4 | AWG24, 4-core |
@@ -99,7 +99,6 @@ Inside the wrist module (drawn, rebuilt for every lift pose):
 
 | Harness | From -> to | Ties |
 |---|---|---|
-| `cable_wrist_camera` | camera board DF-1901A (on top of the shelf, cable at its two-hole +y end) -> up over the screw heads -> beside the stepper's +x side -> over the motor top -> junction J beside the end plate | - |
 | `cable_wrist_stepper` | NEMA17 pancake: plug-in 4-wire cable in its 6-pin JST-PH socket, socket turned to +x (VERIFY which side yours has) -> up and over the motor top -> J | - |
 | `cable_wrist_harness` | J -> up the end plate's +y face between the pivot nuts -> over its top edge -> along the top arm's upper edge -> off the arm beyond the carriage plate -> under the X block -> `cable_wrist_bundle` | end plate (`wm_zip_end_plate`), 2 round the top arm's upper web through its lightening slot (`wm_zip_arm_1/2`) |
 | `cable_wrist_servo` | servo (far end of the case; VERIFY lead exit) -> up beside the case -> under the carriage plate -> bundle | 1 through the carriage plate (`wm_zip_servo`) |
@@ -108,7 +107,9 @@ The harness rides on the arm, so between the end plate and the arm, and between 
 little when the arms swing (5 to 40 mm); every lift pose is checked for clashes. The magnet leads are not drawn: they turn
 with the wrist, so leave them a loose 2-turn coil from the magnet to J, and keep the wrist within one turn either way
 of its start angle in the firmware. There is no wrist home sensor (dropped 12 Oct): set the wrist to its mark by hand
-before power-up; the firmware counts the angle from there and returns to it at the end of each run. The camera USB cable follows the harness and goes straight to the laptop (not to the ESP32).
+before power-up; the firmware counts the angle from there and returns to it at the end of each run. Camera (v2.20): the DF-1901A sits on `camera_mount` at the boom end, not on the wrist. Its USB cable (not modelled)
+goes along the boom to the post and down with the Y chain cables, straight to the laptop (not to the ESP32); leave a
+loop at the Y chain so it never pulls.
 
 Other ties (drawn): two round the 2020 post and the bundle on its -y face (`zip_tie_post_1/2`), one through the Y carriage
 (`zip_tie_ycar`), two through the chain post (`wm_zip_chain_post_1/2`). Every tie slot pair sits on either side of its cable,

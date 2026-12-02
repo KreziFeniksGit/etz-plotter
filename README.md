@@ -23,7 +23,17 @@ constant to change. Print them before the real parts.
 ## Stack-height sensor (v2.11)
 - **TOF400C (VL53L1X)** under the wrist shelf at x 125.5, looking down, on 2 posts with M2 self-tapping screws.
 
-## Camera (v2.16)
+## Boom camera and post foot (v2.20)
+- **Camera on the boom end:** printed `camera_mount` bolts to the X idler bracket's end cap (+x face) with 2x M3x12 into
+  2 Ruthex inserts. The boom has no free face there (rail under it, chain on top, idler clamp wall and T-nuts on -y), so
+  the mount rides on the idler bracket, which is already clamped to the boom with T-nuts. DF-1901A board on its top
+  plate, long side along the boom (x 472..526, y 7..26, z 211.9), lens down at (499, 14); 3x M3x16 button head + nut through
+  4.5 mm bosses (button heads: the -x one passes 2.25 mm over the wrist chain post at full X). Whole mount inside the parking zone (x <= 542, y 2.5..61). Wrist shelf camera removed (`W.CAMERA_ON_SHELF`).
+- **Post foot:** the post socket is now its own part `post_foot`, fixed on the Y carriage with 4x M3x12 from above into
+  inserts and located by 2 pins (one hole, one slot), so the post + boom come off with 4 screws and go back in the same
+  place (camera calibration stays valid). The Y carriage is a flat plate (REPRINT).
+
+## Camera on the wrist shelf (v2.16, replaced in v2.20)
 - **DF-1901A** board (54 x 19, lens d 14 x 23 in the middle, 3 M3 holes) sits ON TOP of the wrist shelf at x 150,
   along y, lens down through a 15 mm hole, on 3 nylon spacers 4.2x7x3 with 3x M3x12 + nut. Under the shelf the long lens
   would hit a 5-stack; on top its lowest point is 30 mm at face height 5. The single hole sits on a shelf tab at y -18..-3.

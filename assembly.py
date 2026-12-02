@@ -292,6 +292,7 @@ PRINT_ORIENT = {'y_motor_mount': (V(1, 0, 0), 0), 'y_idler_bracket': (V(1, 0, 0)
                 'y_belt_spacer': (V(1, 0, 0), 0), 'y_belt_clamp': (V(1, 0, 0), 0), 'post_cap': (V(1, 0, 0), 180),
                 'x_motor_mount': (V(1, 0, 0), -90), 'x_idler_bracket': (V(0, 1, 0), 90), 'control_panel': (V(1, 0, 0), 180),
                 'x_idler_slider': (V(1, 0, 0), 90), 'y_idler_slider': (V(0, 1, 0), 90),
+                'post_foot': (V(1, 0, 0), 0), 'camera_mount': (V(0, 1, 0), 90),
                 'breadboard_tray': (V(1, 0, 0), 0), 'battery_tray': (V(1, 0, 0), 0), 'y_chain_guide': (V(1, 0, 0), 0), 'y_beam_riser': (V(1, 0, 0), 0), 'foot': (V(1, 0, 0), 0)}
 
 def print_orient(name):

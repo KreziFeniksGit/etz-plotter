@@ -90,10 +90,10 @@
   "ok": true
  },
  "x_idler_bracket": {
-  "nodes": 34378,
-  "elements": 19938,
+  "nodes": 34301,
+  "elements": 19784,
   "held_nodes": 223,
-  "body_nodes": 421,
+  "body_nodes": 424,
   "force_N": [
    -50.0,
    0.0,
@@ -104,48 +104,48 @@
    0.0,
    0.0
   ],
-  "move_mm": 0.0406,
+  "move_mm": 0.041,
   "disp_mm": [
-   -0.0406,
-   -0.0,
-   -0.0007
+   -0.041,
+   -0.0004,
+   -0.0006
   ],
-  "tilt_deg": 0.113,
-  "max_von_mises_MPa": 6.32,
-  "move_after_creep_x2_mm": 0.081,
+  "tilt_deg": 0.111,
+  "max_von_mises_MPa": 6.29,
+  "move_after_creep_x2_mm": 0.082,
   "ok": true
  },
  "y_carriage": {
-  "nodes": 88113,
-  "elements": 54122,
+  "nodes": 60551,
+  "elements": 37572,
   "held_nodes": 624,
-  "body_nodes": 2807,
+  "body_nodes": 3827,
   "force_N": [
-   2.78,
-   2.78,
-   -13.66
+   2.94,
+   2.94,
+   -14.43
   ],
   "moment_Nmm": [
-   -399.1,
-   2191.1,
-   365.3
+   -403.8,
+   2338.5,
+   394.4
   ],
   "move_mm": 0.0012,
   "disp_mm": [
-   0.001,
+   0.0011,
    -0.0001,
    0.0006
   ],
-  "tilt_deg": 0.019,
-  "max_von_mises_MPa": 3.24,
+  "tilt_deg": 0.006,
+  "max_von_mises_MPa": 0.9,
   "move_after_creep_x2_mm": 0.002,
   "magnet_disp_mm": [
-   -0.0201,
-   0.02,
-   -0.1148
+   -0.0063,
+   0.0115,
+   -0.0383
   ],
-  "magnet_move_mm": 0.1183,
-  "carried_kg": 1.392,
+  "magnet_move_mm": 0.0405,
+  "carried_kg": 1.471,
   "ok": true
  }
 }

@@ -227,7 +227,8 @@ def case_y_carriage():
     blk = (F.YB_X - 13.5, F.YB_X + 13.5, F.PYC0 - 22.7, F.PYC0 + 22.7)
     holes = [(F.YB_X + a * 10.0, F.PYC0 + b * 10.0) for a in (-1, 1) for b in (-1, 1)]
     def in_socket(x, y, z):
-        return z >= F.Z_YC1 - 0.05 and abs(x - pc[0]) <= inner + 0.05 and abs(y - pc[1]) <= inner + 0.05
+        # v2.20: the post foot (flange 53 x 60) sits on the carriage top: treated as rigid where it bears
+        return z >= F.Z_YC1 - 0.05 and F.PF_X0 - 0.05 <= x <= F.PF_X1 + 0.05 and F.PF_Y0 - 0.05 <= y <= F.PF_Y1 + 0.05
     mag = (F.PXB_RANGE[1] + W.MAG_X, F.PYC0 + W.MAG_Y, W.H_MIN)
     return dict(
         build=F.y_carriage,

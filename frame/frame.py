@@ -105,6 +105,34 @@ XI_LUG_X = (444.0, 453.0)                 # lug at the -x end of the side plate;
 XI_CLAMP_X0, XI_CLAMP_T = 434.0, 4.5       # v2.18 (Egor): clamp wall on the boom's -y face from x 434, 4.5 thick
 XI_CLAMP_BOLTS_X = (440.0, 451.0)           # its 2 M3x10 into M3 drop-in T-nuts in the boom's -y slot (replaces the M5 end bolt)
 XI_PUSH = (31.5, X_BELT_Z)               # (y rel. PYC, z) of the push screw: in line with the axle, so the slider does not tilt
+# post foot (v2.20, Egor 2 Dec: the post must come off the Y axis easily, and stay strong). The socket moved from the
+# Y carriage into its own printed foot, bolted to the post for good (4 M5 + T-nuts as before). The foot holds on the
+# carriage with 4 M3 from above into Ruthex inserts (heads on top: easy to reach) and sits on 2 printed pins, so it goes
+# back in the same place (the camera calibration stays valid). The flange is wider than the old socket: a better lever
+# against the boom's moment.
+PF_X0, PF_X1, PF_Y0, PF_Y1 = 169.0, 222.0, PYC0 - 30.0, PYC0 + 30.0   # flange (x 222: the Y chain end link starts at x 224)
+PF_T = 6.0
+PF_SCREWS = [(174.0, PYC0 - 21.0), (174.0, PYC0 - 4.0), (217.0, PYC0 - 22.0), (217.0, PYC0 + 24.0)]
+PF_PINS = [(178.0, PYC0 + 22.0), (206.0, PYC0 - 22.0)]   # first: round hole, second: slot (no over-constraint)
+PF_PIN_D, PF_PIN_H = 6.0, 4.0
+# boom camera mount (v2.20, Egor 2 Dec: the camera was glued on the X idler bracket). DF-1901A, long side along x (the
+# picture's long side across the field width), lens straight down, on the -y side of the boom and high: the board
+# passes 3.9 mm over the chain post's top plate (z 208; the -x board screw is a low button head, 2.25 mm clear at
+# PXB 452) and the lens stays beyond the chain post's reach (x <= 478 at
+# PXB 452). Every boom face near the end is taken (X chain on top, belt on +y, rail below, chain post sweeping the -y
+# face), so it holds on the X idler end cap's +x face: 2 M3 into Ruthex inserts (the bracket itself is on T-nuts).
+# Lens bottom ~172 mm over the sheet: view ~250 x 140 mm (scaled from the 2 Dec calib: 209 mm wide at ~144), so the
+# whole sheet width with ~30 mm spare each side; less stack parallax than before.
+BC_LENS = (499.0, PYC0 - 26.0)           # lens centre (x, y): y 14
+BC_Z_BOARD = 211.9                       # board underside
+BC_BOSS_H = 4.5                          # bosses the board hangs from (its back-side parts are 3 mm)
+BC_PLATE_T = 6.0
+BC_COL_X = (534.0, 542.0)                # upright: outside the lens's view cone
+BC_Y = (PYC0 - 37.5, PYC0 - 14.5)        # upright and top plate y 2.5..25.5 (inside the polygon parked; 25.5 = clamp wall face)
+BC_BOSS_D = 8.0                          # boss round the M3 hole: 2.4 mm wall
+BC_BASE = (BOOM_X1 + XI_CAP_T, 542.0, PYC0 - 18.0, PYC0 + 21.0, 150.0, 168.0)   # on the end cap face: x0, x1, y0, y1, z0, z1
+BC_CAP_INSERTS = [(PYC0 - 6.0, 161.0), (PYC0 + 14.0, 161.0)]                    # (y, z) Ruthex inserts in the end cap's +x face
+BC_SEAT = 6.0                            # base under the M3 x 12 heads (they sit at the end of a 6.5 tunnel from the +x end)
 # control panel and base items
 PANEL = (95.0, 30.0, 160.0, 125.0, 55.0)  # x0, y0, x1, y1, top z
 ESTOP_C, START_C = (122.0, 62.0), (145.0, 95.0)
@@ -456,14 +484,72 @@ Y_CLAMP = [(178.9, PYC0 + 4.5), (178.9, PYC0 + 15.0), (178.9, PYC0 + 25.5)]   # 
 Y_BELT_GAP = PYC0 + 15.0                 # the two belt ends meet here (over the middle screw)
 Y_CHAIN_SLOT = ((235.5, PYC0 + 12.0), (235.5, PYC0 + 24.0))   # Y chain moving end link: M3 + nut under the plate, any hole spacing
 # zip ties (same layout as W.ZIPS): the Y carriage bundle across the carriage top
-ZIPS = {'zip_tie_ycar': ('y_carriage', (230.0, PYC0 - 9.0, Z_YC1), 'y', 'z', 1, Z_YC1 - Z_YC0, 7.0, 10.0, 1.0)}
+ZIPS = {'zip_tie_ycar': ('y_carriage', (232.5, PYC0 - 9.0, Z_YC1), 'y', 'z', 1, Z_YC1 - Z_YC0, 7.0, 10.0, 1.0)}
 POST_TIES_Z = (105.0, 120.0)             # ties round the 2020 post and the bundle on its -y face (below the X motor mount arms)
 ZT = Y_BELT_Z + GT2_PD / 2               # upper Y belt strand
 
 def y_carriage():
-    """Plate on the Y block with a socket for the 2020 post (4 M5 into T-nuts).
-    Prints bottom face down. The four block screws are sunk 5 mm; the two
-    under the post must go in before the post."""
+    """Plate on the Y block. v2.20: the post's socket is a separate part (post_foot), held by 4 M3 from above into the
+    Ruthex inserts here and located by the 2 pins. Prints bottom face down. The four block screws are sunk 5 mm (with
+    the post foot off they are all free to reach)."""
+    plate = box(YC_X0, PYC0 - YC_HALF_Y, Z_YC0, YC_X1, PYC0 + YC_HALF_Y, Z_YC1)
+    plate = plate.makeFillet(5.0, [e for e in plate.Edges if abs(e.Length - (Z_YC1 - Z_YC0)) < 1e-6])
+    pins = [cyl((x, y, Z_YC1 - 0.01), PF_PIN_D / 2, PF_PIN_H + 0.01) for x, y in PF_PINS]
+    body = fillet_all(tidy(plate.fuse(pins)))
+    cut = []
+    for a in (-1, 1):
+        for b in (-1, 1):
+            x, y = YB_X + a * 10.0, PYC0 + b * 10.0
+            cut.append(cyl((x, y, Z_YC0 - 1), bolt(3) / 2, 12.0))
+            cut.append(cyl((x, y, Z_YC1 - 5.0), (5.5 + 2 * TOL_MOVE) / 2, 6.0))       # heads sunk 5 mm (M3x8: 3 mm in the block)
+    for x, y in PF_SCREWS:                                                             # post foot: inserts from the top
+        cut.append(cyl((x, y, Z_YC1 + 0.01), INSERT_D / 2, -INSERT_DEPTH))
+    for x, y in Y_CLAMP:
+        cut.append(cyl((x, y, Z_YC0 - 0.01), INSERT_D / 2, INSERT_DEPTH))
+    (ax, ay), (bx, by) = Y_CHAIN_SLOT
+    cut.append(slot((ax, ay, Z_YC0 - 1), (bx, by, Z_YC0 - 1), bolt(3) / 2, Z_YC1 - Z_YC0 + 2))
+    cut.append(W.zip_slots(ZIPS['zip_tie_ycar']))                                   # Y carriage bundle on its way to the Y chain
+    return cut_all(body, cut)
+
+def post_foot():
+    """The 2020 post's socket (25 deep, 4 M5 into T-nuts in the post slots, Egor's 4 gussets of v2.19) on a 6 mm flange.
+    The post stands through it on the Y carriage. 4 M3 x 12 down into the carriage inserts; 2 pins locate it (round hole
+    + slot). To take the post off the Y axis: 4 screws from the top, lift. Prints flange down."""
+    pc = POST_C
+    inner, wx, wy = 10.0 + W.SOCKET_GAP, SOCKET_WALL_X, SOCKET_WALL_Y
+    z0, zf = Z_YC1, Z_YC1 + PF_T
+    flange = box(PF_X0, PF_Y0, z0, PF_X1, PF_Y1, zf)
+    flange = flange.makeFillet(4.0, [e for e in flange.Edges if abs(e.Length - PF_T) < 1e-6])
+    sx0, sx1 = pc[0] - inner - wx, pc[0] + inner + wx
+    sy0, sy1 = pc[1] - inner - wy, pc[1] + inner + wy
+    sock = box(sx0, sy0, z0, sx1, sy1, z0 + SOCKET_H)
+    toe = 2.0                                    # gussets end 2.5 mm inside the flange edge with a 2 mm high toe (no knife edge)
+    gl = sx0 - PF_X0 - 2.5
+    gus = [prism_y([(sx0 - gl, zf), (sx0, zf), (sx0, zf + 17.5), (sx0 - gl, zf + toe)], pc[1] + a, pc[1] + a + 5.0) for a in (-14.0, 9.0)]
+    gy0, gy1 = sy0 - (PF_Y0 + 2.5), (PF_Y1 - 2.5) - sy1
+    gus += [prism_x([(sy0 - gy0, zf), (sy0, zf), (sy0, zf + 12.5), (sy0 - gy0, zf + toe)], sx0, sx0 + 5.0),
+            prism_x([(sy1, zf), (sy1 + gy1, zf), (sy1 + gy1, zf + toe), (sy1, zf + 12.5)], sx0, sx0 + 5.0)]
+    body = fillet_all(tidy(flange.fuse([sock] + gus)))
+    body = body.cut(relief_pocket(pc[0] - inner, pc[1] - inner, pc[0] + inner, pc[1] + inner, z0 - 1.0, z0 + SOCKET_H + 1))
+    cut = []
+    zs = Z_YC1 + SOCKET_H / 2
+    for s in (-1, 1):
+        cut.append(cyl((pc[0] + s * (inner - 1), pc[1], zs), bolt(5) / 2, s * (wx + 2), 'x'))
+        cut.append(cyl((pc[0], pc[1] + s * (inner - 1), zs), bolt(5) / 2, s * (wy + 2), 'y'))
+    for x, y in PF_SCREWS:
+        cut.append(cyl((x, y, z0 - 1), bolt(3) / 2, PF_T + 2))
+    (px, py), (qx, qy) = PF_PINS
+    dh = PF_PIN_D + TOL_PRESS                    # snug on the pin
+    cut.append(cyl((px, py, z0 - 0.01), dh / 2, PF_T + 1.0))          # through: a thin roof over a blind hole would sag
+    L = math.hypot(qx - px, qy - py)
+    ux, uy = (qx - px) / L, (qy - py) / L
+    cut.append(slot((qx - ux * 1.0, qy - uy * 1.0, z0 - 0.01), (qx + ux * 1.0, qy + uy * 1.0, z0 - 0.01), dh / 2, PF_T + 1.0))
+    for x, y in PF_PINS:                         # clears the fillet round the pin's foot on the carriage
+        cut.append(Part.makeCone((dh + 2 * 1.8) / 2, dh / 2, 1.8, V(x, y, z0 - 0.01)))
+    return cut_all(body, cut)
+
+def y_carriage_v219():
+    """v2.19 Y carriage with the socket built in (kept for reference: Egor may have printed it)."""
     plate = box(YC_X0, PYC0 - YC_HALF_Y, Z_YC0, YC_X1, PYC0 + YC_HALF_Y, Z_YC1)
     plate = plate.makeFillet(5.0, [e for e in plate.Edges if abs(e.Length - (Z_YC1 - Z_YC0)) < 1e-6])
     pc = POST_C
@@ -641,6 +727,38 @@ def x_idler_bracket():
     cut += [slot((XI_SLOT[0], py0 - 1, X_BELT_Z), (XI_SLOT[1], py0 - 1, X_BELT_Z), bolt(5) / 2, py1 - py0 + 2, 'y'),
            cyl((XI_LUG_X[0] - 0.01, yp, zp), INSERT_D / 2, INSERT_DEPTH, 'x'),             # push screw insert
            cyl((XI_LUG_X[0], yp, zp), bolt(3) / 2, XI_LUG_X[1] - XI_LUG_X[0] + 1.0, 'x')]
+    # v2.20: 2 Ruthex inserts in the end cap's +x face for the camera mount (on a printed bracket: drill 4 mm, 6.5 deep)
+    cut += [cyl((BOOM_X1 + XI_CAP_T + 0.01, y, z), INSERT_D / 2, -INSERT_DEPTH, 'x') for y, z in BC_CAP_INSERTS]
+    return cut_all(body, cut)
+
+def cam_board_holes():
+    """DF-1901A holes (x, y): long side along x, the single hole at the -x end, the pair (cable end) at +x"""
+    x0 = BC_LENS[0] - W.CAM_PCB[0] / 2
+    return [(x0 + W.CAM_HOLE1_E, BC_LENS[1])] + [(x0 + W.CAM_HOLE1_E + W.CAM_HOLE_SPAN, BC_LENS[1] + a * W.CAM_HOLE_PAIR / 2) for a in (-1, 1)]
+
+def camera_mount():
+    """Boom camera holder: a base screwed to the X idler end cap's +x face (2 M3 x 12 in tunnels from the +x end, into
+    inserts), an upright beyond the lens's view, and a top plate the camera board hangs under on 3 bosses (M3 x 16 up
+    through the board, nuts on top). Nothing of it is in the picture. Prints standing on its +x end (tunnels vertical)."""
+    x0b, x1b, y0b, y1b, z0b, z1b = BC_BASE
+    yl0, yl1 = BC_Y
+    zp0 = BC_Z_BOARD + W.CAM_PCB[2] + BC_BOSS_H
+    zp1 = zp0 + BC_PLATE_T
+    xp0 = BC_LENS[0] - W.CAM_PCB[0] / 2 - 2.0
+    base = box(x0b, y0b, z0b, x1b, y1b, z1b)
+    col = box(BC_COL_X[0], yl0, z0b, BC_COL_X[1], yl1, zp1)
+    plate = box(xp0, yl0, zp0, BC_COL_X[1], yl1, zp1)
+    web = prism_y([(BC_COL_X[0], zp0), (BC_COL_X[0] - 6.0, zp0), (BC_COL_X[0], zp0 - 6.0)], yl0, yl1)   # 45 deg brace (clear of the board)
+    body = fillet_all(tidy(base.fuse([col, plate, web])))
+    holes = cam_board_holes()
+    bosses = [cyl((x, y, zp0 + 0.01), BC_BOSS_D / 2, -(BC_BOSS_H + 0.01)) for x, y in holes]
+    body = tidy(body.fuse(bosses))
+    cut = []
+    for y, z in BC_CAP_INSERTS:
+        cut.append(cyl((x0b - 1.0, y, z), bolt(3) / 2, BC_SEAT + 2.0, 'x'))
+        cut.append(cyl((x0b + BC_SEAT, y, z), 3.25, x1b - x0b, 'x'))                  # tunnel for the head and the hex key
+    for x, y in holes:
+        cut.append(cyl((x, y, BC_Z_BOARD), bolt(3) / 2, zp1 - BC_Z_BOARD + 1.0))
     return cut_all(body, cut)
 
 def x_idler_slider():
@@ -671,6 +789,7 @@ def ycar_items():
                    PYC0 - 22.7, PYC0 + 22.7)
     add('y_block_mgn12h', yblk, G, 'bought', 'steel')
     add('y_carriage', y_carriage(), G)
+    add('post_foot', post_foot(), G)
     add('y_belt_spacer', y_belt_spacer(), G)
     add('y_belt_clamp', y_belt_clamp(), G)
     add('post_2020_%d' % POST_L, profile2020((POST_C[0], POST_C[1], Z_POST0), 'z', Z_POST1 - Z_POST0), G, 'bought', 'alu')
@@ -697,6 +816,11 @@ def ycar_items():
     add('x_motor_mount', x_motor_mount(), G)
     add('x_idler_bracket', x_idler_bracket(), G)
     add('x_idler_slider', x_idler_slider(), G)
+    add('camera_mount', camera_mount(), G)
+    xb0, yc, zb = BC_LENS[0] - W.CAM_PCB[0] / 2, BC_LENS[1], BC_Z_BOARD
+    pcb = box(xb0, yc - W.CAM_PCB[1] / 2, zb, xb0 + W.CAM_PCB[0], yc + W.CAM_PCB[1] / 2, zb + W.CAM_PCB[2])
+    add('boom_camera_board', pcb.cut([cyl((x, y, zb - 1), 1.6, W.CAM_PCB[2] + 2) for x, y in cam_board_holes()]), G, 'bought', 'board')
+    add('boom_camera_lens', cyl((BC_LENS[0], yc, zb), W.CAM_LENS_D / 2, -W.CAM_LENS_L), G, 'bought', 'black')
     add('x_home_switch_d2f', d2f_switch((209.0, PYC0 + 19.0 - D2F['L'] / 2, 126.5), 'y', '+x').fuse(
         box(209.0 + D2F['H'] - 0.5, PYC0 + 14.0, 131.5, 217.0, PYC0 + 24.0, 132.5)), G, 'bought', 'black')
 

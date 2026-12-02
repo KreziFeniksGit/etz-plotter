@@ -39,10 +39,12 @@ WRIST = {
 # ---------------------------------------------------------------- Y carriage (moves in Y)
 YCAR = {
     # X chain fixed end -> beside the boom on -y -> down the post's -y face -> carriage top -> Y chain moving end
+    # (v2.20: over the post foot's flange and screw heads, then down to the carriage beyond it)
     'cable_ycar_bundle': (7.0, [(234, 0, 181.5), (227, -14, 182.5), (207, -14, 182.5), (207, -14, 99), (207, -20.5, 93.5),
-                                (207, -20.5, 72.5), (230, -20.5, 72.5), (230, 1, 72.5), (235.5, 6, 78.0), (235.5, 16, 78.0)]),
-    # X motor (rear) -> under the X motor mount -> beside the post socket -> joins at the Y chain end
-    'cable_x_motor': (5.0, [(165, 74, 150), (165, 74, 118), (192, 22, 100), (192, 22, 71.5), (219, 22, 71.5), (219, 4, 71.5), (229, 3, 71.5)]),
+                                (207, -20.5, 81.0), (226, -20.5, 81.0), (232, -20.5, 72.5), (232.5, 1, 72.5), (235.5, 6, 78.0), (235.5, 16, 78.0)]),
+    # X motor (rear) -> under the X motor mount -> beside the post socket, over the post foot -> joins at the Y chain end
+    'cable_x_motor': (5.0, [(165, 74, 150), (165, 74, 118), (192, 22, 100), (192, 22, 90.0), (219, 22, 90.0), (219, 4, 90.0),
+                            (225, 3, 86.0), (229, 3, 71.5)]),
     'cable_x_home': (3.0, [(212, 19, 124.5), (195, 22, 104)]),
 }
 # ---------------------------------------------------------------- base (static)

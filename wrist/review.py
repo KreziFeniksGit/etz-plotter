@@ -67,7 +67,7 @@ for a, b in GAPS:
 
 # lowest points at h = 5 (field clearance): only the magnet may touch the field
 low = {}
-for k in ('camera_lens', 'camera_board', 'shelf', 'wrist_hub', 'end_plate', 'arm_bottom'):
+for k in [k for k in ('camera_lens', 'camera_board', 'shelf', 'wrist_hub', 'end_plate', 'arm_bottom') if k in allsol]:
     low[k] = round(W.pose(allsol[k], W.GROUP[k], 5.0).BoundBox.ZMin, 1)
 R['lowest_z_at_h5'] = low
 

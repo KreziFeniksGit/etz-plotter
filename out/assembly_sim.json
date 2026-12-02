@@ -289,7 +289,7 @@
       "straight 2.5 hex driver",
       "L hex key 2.5"
      ],
-     "spanner_hits": "{'f_ymotor_bolt1_nut', 'f_ymotor_bolt0_nut'}",
+     "spanner_hits": "{'f_ymotor_bolt0_nut', 'f_ymotor_bolt1_nut'}",
      "nut": {
       "path_free": true,
       "socket": true,
@@ -302,7 +302,7 @@
       "straight 2.5 hex driver",
       "L hex key 2.5"
      ],
-     "spanner_hits": "{'f_ymotor_bolt1_nut', 'f_ymotor_bolt0_nut', 'f_ymotor_bolt2_nut'}",
+     "spanner_hits": "{'f_ymotor_bolt0_nut', 'f_ymotor_bolt1_nut', 'f_ymotor_bolt2_nut'}",
      "nut": {
       "path_free": true,
       "socket": true,
@@ -438,7 +438,7 @@
       "straight 2.5 hex driver",
       "L hex key 2.5"
      ],
-     "spanner_hits": "{'f_beam0_head', 'f_yidler_bolt0_nut'}",
+     "spanner_hits": "{'f_yidler_bolt0_nut', 'f_beam0_head'}",
      "nut": {
       "path_free": true,
       "socket": true,
@@ -494,7 +494,8 @@
     "f_yblock0": {
      "entry": null,
      "tool": [
-      "straight 2.5 hex driver"
+      "straight 2.5 hex driver",
+      "L hex key 2.5"
      ]
     },
     "f_yblock1": {
@@ -507,7 +508,8 @@
     "f_yblock2": {
      "entry": null,
      "tool": [
-      "straight 2.5 hex driver"
+      "straight 2.5 hex driver",
+      "L hex key 2.5"
      ]
     },
     "f_yblock3": {
@@ -523,7 +525,7 @@
       "straight 2 hex driver",
       "L hex key 2"
      ],
-     "spanner_hits": "{'y_block_mgn12h', 'y_idler_bracket'}",
+     "spanner_hits": "{'y_idler_bracket', 'y_block_mgn12h'}",
      "nut": {
       "path_free": true,
       "socket": true,
@@ -536,7 +538,7 @@
       "straight 2 hex driver",
       "L hex key 2"
      ],
-     "spanner_hits": "{'y_block_mgn12h', 'f_ychain0_nut', 'y_idler_bracket'}",
+     "spanner_hits": "{'y_idler_bracket', 'f_ychain0_nut', 'y_block_mgn12h'}",
      "nut": {
       "path_free": true,
       "socket": true,
@@ -589,8 +591,9 @@
    ]
   },
   {
-   "step": "2 X: post in the socket",
+   "step": "2 bench: post foot on the post",
    "parts": [
+    "post_foot",
     "post_2020_130"
    ],
    "fasteners": {
@@ -629,7 +632,49 @@
      0.0,
      1.0
     ],
-    26.5
+    1.0
+   ]
+  },
+  {
+   "step": "2 X: fit the post (foot on the pins, 4 screws from the top)",
+   "parts": [],
+   "fasteners": {
+    "f_postfoot0": {
+     "entry": null,
+     "tool": [
+      "straight 2.5 hex driver",
+      "L hex key 2.5"
+     ]
+    },
+    "f_postfoot1": {
+     "entry": null,
+     "tool": [
+      "straight 2.5 hex driver",
+      "L hex key 2.5"
+     ]
+    },
+    "f_postfoot2": {
+     "entry": null,
+     "tool": [
+      "straight 2.5 hex driver",
+      "L hex key 2.5"
+     ]
+    },
+    "f_postfoot3": {
+     "entry": null,
+     "tool": [
+      "straight 2.5 hex driver",
+      "L hex key 2.5"
+     ]
+    }
+   },
+   "insert": [
+    [
+     0.0,
+     0.0,
+     1.0
+    ],
+    5.5
    ]
   },
   {
@@ -1122,7 +1167,7 @@
       "straight 2.5 hex driver",
       "L hex key 2.5"
      ],
-     "spanner_hits": "{'wm_f_xchain0_nut', 'wm_chain_post'}",
+     "spanner_hits": "{'wm_chain_post', 'wm_f_xchain0_nut'}",
      "nut": {
       "path_free": true,
       "socket": true,
@@ -1215,7 +1260,7 @@
       "straight 3 hex driver",
       "L hex key 3"
      ],
-     "spanner_hits": "{'plywood_base', 'wm_wrist_carriage', 'y_carriage'}",
+     "spanner_hits": "{'wm_wrist_carriage', 'post_foot', 'plywood_base', 'y_carriage'}",
      "nut": {
       "path_free": true,
       "socket": true,
@@ -1322,7 +1367,7 @@
       "straight 3 hex driver",
       "L hex key 3"
      ],
-     "spanner_hits": "{'wm_f_pivotB0_nut', 'wm_end_plate'}",
+     "spanner_hits": "{'wm_end_plate', 'wm_f_pivotB0_nut'}",
      "nut": {
       "path_free": true,
       "socket": "wm_end_plate",
@@ -1480,43 +1525,56 @@
    ]
   },
   {
-   "step": "3 X: camera",
+   "step": "2 X: camera mount on the X idler end cap, camera board",
    "parts": [
-    "wm_camera_board",
-    "wm_camera_lens"
+    "camera_mount",
+    "boom_camera_board",
+    "boom_camera_lens"
    ],
    "fasteners": {
-    "wm_f_cam0": {
+    "f_bcam_mount0": {
      "entry": null,
      "tool": [
-      "L hex key 2.5"
+      "straight 2.5 hex driver"
+     ]
+    },
+    "f_bcam_mount1": {
+     "entry": null,
+     "tool": [
+      "straight 2.5 hex driver"
+     ]
+    },
+    "f_bcam_board0": {
+     "entry": null,
+     "tool": [
+      "straight 2 hex driver",
+      "L hex key 2"
      ],
-     "spanner_hits": "{'wm_camera_lens', 'wm_shelf', 'wm_f_n17p_2_head'}",
      "nut": {
       "path_free": true,
       "socket": true,
       "spanner": true
      }
     },
-    "wm_f_cam1": {
+    "f_bcam_board1": {
      "entry": null,
      "tool": [
-      "straight 2.5 hex driver",
-      "L hex key 2.5"
+      "straight 2 hex driver",
+      "L hex key 2"
      ],
-     "spanner_hits": "{'wm_camera_lens', 'wm_shelf'}",
+     "spanner_hits": "{'f_bcam_board0_nut'}",
      "nut": {
       "path_free": true,
       "socket": true,
       "spanner": true
      }
     },
-    "wm_f_cam2": {
+    "f_bcam_board2": {
      "entry": null,
      "tool": [
-      "L hex key 2.5"
+      "L hex key 2"
      ],
-     "spanner_hits": "{'wm_camera_lens', 'wm_shelf', 'wm_f_cam1_nut'}",
+     "spanner_hits": "{'f_bcam_board0_nut', 'f_bcam_board1_nut'}",
      "nut": {
       "path_free": true,
       "socket": true,
@@ -1530,7 +1588,7 @@
      0.0,
      1.0
     ],
-    20.5
+    32.5
    ]
   },
   {
@@ -1557,7 +1615,7 @@
       "straight 2 hex driver",
       "L hex key 2"
      ],
-     "spanner_hits": "{'f_beam2_head', 'f_guide0_nut'}",
+     "spanner_hits": "{'f_guide0_nut', 'f_beam2_head'}",
      "nut": {
       "path_free": true,
       "socket": true,
@@ -1583,7 +1641,7 @@
       "straight 2 hex driver",
       "L hex key 2"
      ],
-     "spanner_hits": "{'f_guide2_nut', 'f_beam3_head', 'f_ymotor_bolt2_nut'}",
+     "spanner_hits": "{'f_beam3_head', 'f_guide2_nut', 'f_ymotor_bolt2_nut'}",
      "nut": {
       "path_free": true,
       "socket": true,
@@ -1607,16 +1665,12 @@
   }
  ],
  "problems": [],
- "unassigned_parts": [
-  "wm_cam_spacer0",
-  "wm_cam_spacer1",
-  "wm_cam_spacer2"
- ],
+ "unassigned_parts": [],
  "fasteners_without_parts": [],
  "fastener_plan": {
   "wm_f_block0": [
    "machine",
-   21,
+   22,
    [
     "wm_mgn12h_block",
     "wm_wrist_carriage"
@@ -1624,7 +1678,7 @@
   ],
   "wm_f_block1": [
    "machine",
-   21,
+   22,
    [
     "wm_mgn12h_block",
     "wm_wrist_carriage"
@@ -1632,7 +1686,7 @@
   ],
   "wm_f_block2": [
    "machine",
-   21,
+   22,
    [
     "wm_mgn12h_block",
     "wm_wrist_carriage"
@@ -1640,7 +1694,7 @@
   ],
   "wm_f_riser0": [
    "machine",
-   22,
+   23,
    [
     "wm_wrist_carriage",
     "wm_x_belt_riser"
@@ -1648,7 +1702,7 @@
   ],
   "wm_f_riser1": [
    "machine",
-   22,
+   23,
    [
     "wm_wrist_carriage",
     "wm_x_belt_riser"
@@ -1656,7 +1710,7 @@
   ],
   "wm_f_post0": [
    "machine",
-   22,
+   23,
    [
     "wm_chain_post",
     "wm_wrist_carriage"
@@ -1664,7 +1718,7 @@
   ],
   "wm_f_post1": [
    "machine",
-   22,
+   23,
    [
     "wm_chain_post",
     "wm_wrist_carriage"
@@ -1672,7 +1726,7 @@
   ],
   "wm_f_clamp0": [
    "machine",
-   22,
+   23,
    [
     "wm_x_belt_clamp",
     "wm_x_belt_riser"
@@ -1680,7 +1734,7 @@
   ],
   "wm_f_clamp1": [
    "machine",
-   22,
+   23,
    [
     "wm_x_belt_clamp",
     "wm_x_belt_riser"
@@ -1688,7 +1742,7 @@
   ],
   "wm_f_clamp2": [
    "machine",
-   22,
+   23,
    [
     "wm_x_belt_clamp",
     "wm_x_belt_riser"
@@ -1696,7 +1750,7 @@
   ],
   "wm_f_servo0": [
    "machine",
-   23,
+   24,
    [
     "wm_servo_tabs",
     "wm_wrist_carriage"
@@ -1704,7 +1758,7 @@
   ],
   "wm_f_servo1": [
    "machine",
-   23,
+   24,
    [
     "wm_servo_tabs",
     "wm_wrist_carriage"
@@ -1712,7 +1766,7 @@
   ],
   "wm_f_servo2": [
    "machine",
-   23,
+   24,
    [
     "wm_servo_tabs",
     "wm_wrist_carriage"
@@ -1720,7 +1774,7 @@
   ],
   "wm_f_servo3": [
    "machine",
-   23,
+   24,
    [
     "wm_servo_tabs",
     "wm_wrist_carriage"
@@ -1728,7 +1782,7 @@
   ],
   "wm_f_pivotA": [
    "machine",
-   25,
+   26,
    [
     "wm_brg_AL",
     "wm_shim_AL",
@@ -1738,7 +1792,7 @@
   ],
   "wm_f_pivotB0": [
    "machine",
-   29,
+   30,
    [
     "wm_brg_BT",
     "wm_end_plate",
@@ -1748,7 +1802,7 @@
   ],
   "wm_f_pivotB1": [
    "machine",
-   29,
+   30,
    [
     "wm_brg_BL",
     "wm_end_plate",
@@ -1758,7 +1812,7 @@
   ],
   "wm_f_horn0": [
    "machine",
-   27,
+   28,
    [
     "wm_arm_top",
     "wm_servo_horn"
@@ -1766,7 +1820,7 @@
   ],
   "wm_f_spline": [
    "machine",
-   26,
+   27,
    [
     "wm_servo_horn",
     "wm_servo_spline"
@@ -1774,7 +1828,7 @@
   ],
   "wm_f_shelf0": [
    "machine",
-   30,
+   31,
    [
     "wm_end_plate",
     "wm_shelf"
@@ -1782,7 +1836,7 @@
   ],
   "wm_f_shelf1": [
    "machine",
-   30,
+   31,
    [
     "wm_end_plate",
     "wm_shelf"
@@ -1790,7 +1844,7 @@
   ],
   "wm_f_n17p_0": [
    "machine",
-   31,
+   32,
    [
     "wm_nema17p",
     "wm_shelf"
@@ -1798,7 +1852,7 @@
   ],
   "wm_f_n17p_1": [
    "machine",
-   31,
+   32,
    [
     "wm_nema17p",
     "wm_shelf"
@@ -1806,7 +1860,7 @@
   ],
   "wm_f_n17p_2": [
    "machine",
-   31,
+   32,
    [
     "wm_nema17p",
     "wm_shelf"
@@ -1814,7 +1868,7 @@
   ],
   "wm_f_n17p_3": [
    "machine",
-   31,
+   32,
    [
     "wm_nema17p",
     "wm_shelf"
@@ -1822,7 +1876,7 @@
   ],
   "wm_f_tof0": [
    "machine",
-   34,
+   35,
    [
     "wm_shelf",
     "wm_tof_board"
@@ -1830,39 +1884,15 @@
   ],
   "wm_f_tof1": [
    "machine",
-   34,
+   35,
    [
     "wm_shelf",
     "wm_tof_board"
    ]
   ],
-  "wm_f_cam0": [
-   "machine",
-   35,
-   [
-    "wm_camera_board",
-    "wm_shelf"
-   ]
-  ],
-  "wm_f_cam1": [
-   "machine",
-   35,
-   [
-    "wm_camera_board",
-    "wm_shelf"
-   ]
-  ],
-  "wm_f_cam2": [
-   "machine",
-   35,
-   [
-    "wm_camera_board",
-    "wm_shelf"
-   ]
-  ],
   "wm_f_magnet": [
    "bench:hub",
-   32,
+   33,
    [
     "wm_electromagnet",
     "wm_wrist_hub"
@@ -1870,14 +1900,14 @@
   ],
   "wm_f_xchain0": [
    "machine",
-   22,
+   23,
    [
     "wm_chain_post"
    ]
   ],
   "wm_f_xchain1": [
    "machine",
-   22,
+   23,
    [
     "wm_chain_post"
    ]
@@ -1915,35 +1945,107 @@
    ]
   ],
   "f_socket_px": [
-   "machine",
+   "bench:post",
    11,
    [
     "post_2020_130",
-    "y_carriage"
+    "post_foot"
    ]
   ],
   "f_socket_mx": [
-   "machine",
+   "bench:post",
    11,
    [
     "post_2020_130",
-    "y_carriage"
+    "post_foot"
    ]
   ],
   "f_socket_py": [
-   "machine",
+   "bench:post",
    11,
    [
     "post_2020_130",
-    "y_carriage"
+    "post_foot"
    ]
   ],
   "f_socket_my": [
-   "machine",
+   "bench:post",
    11,
    [
     "post_2020_130",
+    "post_foot"
+   ]
+  ],
+  "f_postfoot0": [
+   "machine",
+   12,
+   [
+    "post_foot",
     "y_carriage"
+   ]
+  ],
+  "f_postfoot1": [
+   "machine",
+   12,
+   [
+    "post_foot",
+    "y_carriage"
+   ]
+  ],
+  "f_postfoot2": [
+   "machine",
+   12,
+   [
+    "post_foot",
+    "y_carriage"
+   ]
+  ],
+  "f_postfoot3": [
+   "machine",
+   12,
+   [
+    "post_foot",
+    "y_carriage"
+   ]
+  ],
+  "f_bcam_mount0": [
+   "machine",
+   36,
+   [
+    "camera_mount",
+    "x_idler_bracket"
+   ]
+  ],
+  "f_bcam_mount1": [
+   "machine",
+   36,
+   [
+    "camera_mount",
+    "x_idler_bracket"
+   ]
+  ],
+  "f_bcam_board0": [
+   "machine",
+   36,
+   [
+    "boom_camera_board",
+    "camera_mount"
+   ]
+  ],
+  "f_bcam_board1": [
+   "machine",
+   36,
+   [
+    "boom_camera_board",
+    "camera_mount"
+   ]
+  ],
+  "f_bcam_board2": [
+   "machine",
+   36,
+   [
+    "boom_camera_board",
+    "camera_mount"
    ]
   ],
   "f_yclamp0": [
@@ -1989,7 +2091,7 @@
   ],
   "f_xmotor0": [
    "machine",
-   17,
+   18,
    [
     "x_motor_17HS16",
     "x_motor_mount"
@@ -1997,7 +2099,7 @@
   ],
   "f_xmotor1": [
    "machine",
-   17,
+   18,
    [
     "x_motor_17HS16",
     "x_motor_mount"
@@ -2005,7 +2107,7 @@
   ],
   "f_xmotor2": [
    "machine",
-   17,
+   18,
    [
     "x_motor_17HS16",
     "x_motor_mount"
@@ -2013,7 +2115,7 @@
   ],
   "f_xmotor3": [
    "machine",
-   17,
+   18,
    [
     "x_motor_17HS16",
     "x_motor_mount"
@@ -2021,7 +2123,7 @@
   ],
   "f_xmount0": [
    "machine",
-   16,
+   17,
    [
     "post_2020_130",
     "x_motor_mount"
@@ -2029,7 +2131,7 @@
   ],
   "f_xmount1": [
    "machine",
-   16,
+   17,
    [
     "post_2020_130",
     "x_motor_mount"
@@ -2037,7 +2139,7 @@
   ],
   "f_xmount_side0": [
    "machine",
-   16,
+   17,
    [
     "post_2020_130",
     "x_motor_mount"
@@ -2045,7 +2147,7 @@
   ],
   "f_xmount_side1": [
    "machine",
-   16,
+   17,
    [
     "post_2020_130",
     "x_motor_mount"
@@ -2053,7 +2155,7 @@
   ],
   "f_xswitch0": [
    "machine",
-   18,
+   19,
    [
     "x_home_switch_d2f",
     "x_motor_mount"
@@ -2061,7 +2163,7 @@
   ],
   "f_xswitch1": [
    "machine",
-   18,
+   19,
    [
     "x_home_switch_d2f",
     "x_motor_mount"
@@ -2069,7 +2171,7 @@
   ],
   "f_bracket_top_h": [
    "machine",
-   13,
+   14,
    [
     "boom_2020_270",
     "corner_bracket_top"
@@ -2077,7 +2179,7 @@
   ],
   "f_bracket_top_v": [
    "machine",
-   13,
+   14,
    [
     "corner_bracket_top",
     "post_2020_130"
@@ -2085,7 +2187,7 @@
   ],
   "f_bracket_bot_h": [
    "machine",
-   13,
+   14,
    [
     "boom_2020_270",
     "corner_bracket_bottom"
@@ -2093,7 +2195,7 @@
   ],
   "f_bracket_bot_v": [
    "machine",
-   13,
+   14,
    [
     "corner_bracket_bottom",
     "post_2020_130"
@@ -2101,7 +2203,7 @@
   ],
   "f_xrail00": [
    "machine",
-   15,
+   16,
    [
     "boom_2020_270",
     "x_rail_mgn12_255"
@@ -2109,7 +2211,7 @@
   ],
   "f_xrail01": [
    "machine",
-   15,
+   16,
    [
     "boom_2020_270",
     "x_rail_mgn12_255"
@@ -2117,7 +2219,7 @@
   ],
   "f_xrail02": [
    "machine",
-   15,
+   16,
    [
     "boom_2020_270",
     "x_rail_mgn12_255"
@@ -2125,7 +2227,7 @@
   ],
   "f_xrail03": [
    "machine",
-   15,
+   16,
    [
     "boom_2020_270",
     "x_rail_mgn12_255"
@@ -2133,7 +2235,7 @@
   ],
   "f_xrail04": [
    "machine",
-   15,
+   16,
    [
     "boom_2020_270",
     "x_rail_mgn12_255"
@@ -2141,7 +2243,7 @@
   ],
   "f_xrail05": [
    "machine",
-   15,
+   16,
    [
     "boom_2020_270",
     "x_rail_mgn12_255"
@@ -2149,7 +2251,7 @@
   ],
   "f_xrail06": [
    "machine",
-   15,
+   16,
    [
     "boom_2020_270",
     "x_rail_mgn12_255"
@@ -2157,7 +2259,7 @@
   ],
   "f_xrail07": [
    "machine",
-   15,
+   16,
    [
     "boom_2020_270",
     "x_rail_mgn12_255"
@@ -2165,7 +2267,7 @@
   ],
   "f_xrail08": [
    "machine",
-   15,
+   16,
    [
     "boom_2020_270",
     "x_rail_mgn12_255"
@@ -2173,7 +2275,7 @@
   ],
   "f_xrail09": [
    "machine",
-   15,
+   16,
    [
     "boom_2020_270",
     "x_rail_mgn12_255"
@@ -2181,7 +2283,7 @@
   ],
   "f_xidler_clamp0": [
    "machine",
-   20,
+   21,
    [
     "boom_2020_270",
     "x_idler_bracket"
@@ -2189,7 +2291,7 @@
   ],
   "f_xidler_clamp1": [
    "machine",
-   20,
+   21,
    [
     "boom_2020_270",
     "x_idler_bracket"
@@ -2197,7 +2299,7 @@
   ],
   "f_xidler_axle": [
    "bench:xidler",
-   19,
+   20,
    [
     "x_idler_bracket",
     "x_idler_gt2_20t",
@@ -2206,7 +2308,7 @@
   ],
   "f_xidler_push": [
    "bench:xidler",
-   19,
+   20,
    [
     "x_idler_bracket",
     "x_idler_slider"
@@ -2214,14 +2316,14 @@
   ],
   "f_xchain_fix0": [
    "machine",
-   12,
+   13,
    [
     "boom_2020_270"
    ]
   ],
   "f_xchain_fix1": [
    "machine",
-   12,
+   13,
    [
     "boom_2020_270"
    ]
@@ -2545,7 +2647,7 @@
   ],
   "f_guide0": [
    "machine",
-   36,
+   37,
    [
     "plywood_base",
     "y_chain_guide"
@@ -2553,7 +2655,7 @@
   ],
   "f_guide1": [
    "machine",
-   36,
+   37,
    [
     "plywood_base",
     "y_chain_guide"
@@ -2561,7 +2663,7 @@
   ],
   "f_guide2": [
    "machine",
-   36,
+   37,
    [
     "plywood_base",
     "y_chain_guide"
@@ -2569,7 +2671,7 @@
   ],
   "f_guide3": [
    "machine",
-   36,
+   37,
    [
     "plywood_base",
     "y_chain_guide"

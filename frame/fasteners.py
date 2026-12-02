@@ -183,7 +183,7 @@ def wrist_fasteners():
         L.append(F('wm_f_tof%d' % i, 'pan', 2, 6, (x, y, zt), (0, 0, 1), 'end', ('self', 'wm_shelf', 3.5, None), extra=('wm_tof_board',),
                    note='distance sensor (TOF400C), M2 self-tapping from below into the shelf posts'))
     zb = W.Z_CAM0 + W.CAM_PCB[2]
-    for i, (x, y) in enumerate(W.CAM_HOLES):
+    for i, (x, y) in enumerate(W.CAM_HOLES if W.CAMERA_ON_SHELF else ()):
         L.append(F('wm_f_cam%d' % i, 'cap', 3, 12, (x, y, zb), (0, 0, -1), 'end', ('nut', None, 2.4, None),
                    extra=('wm_camera_board', 'wm_cam_spacer%d' % i), nut=('hex', zb - W.Z_SH0),
                    note='camera board DF-1901A: down through the board, a nylon spacer and the shelf, nut below'))
@@ -198,6 +198,7 @@ def wrist_fasteners():
 
 def frame_fasteners():
     import frame as Fr
+    import wrist_module as W
     L = []
     P0 = Fr.PYC0
     # ---------------- Y carriage group (at PYC0)
@@ -210,6 +211,18 @@ def frame_fasteners():
                             ('py', (pc[0], pc[1] + oy, zs), (0, -1, 0), oy, 12), ('my', (pc[0], pc[1] - oy, zs), (0, 1, 0), oy, 12)):
         L.append(F('f_socket_' + nm, 'cap', 5, L5, p, d, 'ycar', ('tnut', None, 3.0, None), tnut=(o - 10.0, (0, 0, 1), 'post_2020'),
                    note='post in its socket, T-nut in the post slot'))
+    for i, (x, y) in enumerate(Fr.PF_SCREWS):           # v2.20: the post foot on the carriage
+        L.append(F('f_postfoot%d' % i, 'cap', 3, 12, (x, y, Fr.Z_YC1 + Fr.PF_T), (0, 0, -1), 'ycar', ('insert', None, 4.0, None),
+                   extra=('post_foot',), insert=('y_carriage', Fr.PF_T), note='post foot to the Y carriage, from the top (the post comes off with it)'))
+    x0b = Fr.BC_BASE[0]
+    for i, (y, z) in enumerate(Fr.BC_CAP_INSERTS):
+        L.append(F('f_bcam_mount%d' % i, 'cap', 3, 12, (x0b + Fr.BC_SEAT, y, z), (-1, 0, 0), 'ycar', ('insert', None, 4.0, None),
+                   extra=('camera_mount',), insert=('x_idler_bracket', Fr.BC_SEAT),
+                   note='camera mount to the X idler end cap (long 2.5 mm hex key down the tunnel)'))
+    for i, (x, y) in enumerate(Fr.cam_board_holes()):
+        L.append(F('f_bcam_board%d' % i, 'button', 3, 16, (x, y, Fr.BC_Z_BOARD), (0, 0, 1), 'ycar', ('nut', None, 2.4, None),
+                   extra=('boom_camera_board', 'camera_mount'), nut=('hex', W.CAM_PCB[2] + Fr.BC_BOSS_H + Fr.BC_PLATE_T),
+                   note='camera board DF-1901A: button head (low: passes over the chain post at PXB 452), up through the board and a boss, nut on top of the mount'))
     zc0 = Fr.ZT - 0.7 + 0.3 - 3.5
     for i, (x, y) in enumerate(Fr.Y_CLAMP):
         L.append(F('f_yclamp%d' % i, 'cap', 3, 14, (x, y, zc0), (0, 0, 1), 'ycar', ('insert', None, 4.0, None),

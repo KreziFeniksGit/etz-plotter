@@ -567,6 +567,7 @@ def end_plate():
 # checker being placed (h 5). The board runs along y (54 mm does not fit along x under the 600 mm edge), two-hole
 # (cable) end at the shelf's +y edge, single hole on a tab at -y. 3 nylon spacers 4.2 x 7 x 3 (same as the pivots)
 # between the shelf top and the board; M3 x 12 from the top, nut under the shelf. The shelf still prints top face down.
+CAMERA_ON_SHELF = False          # v2.20: the camera moved to the boom (frame.camera_mount); True brings the shelf camera back
 CAM_Y0 = SH_Y1 - CAM_PCB[0]                                           # -15: board -y end
 CAM_HOLES = [(CAM_X, CAM_Y0 + CAM_HOLE1_E)] + [(CAM_X + a * CAM_HOLE_PAIR / 2, CAM_Y0 + CAM_HOLE1_E + CAM_HOLE_SPAN) for a in (-1, 1)]
 CAM_LENS_C = (CAM_X, CAM_Y0 + CAM_PCB[0] / 2)
@@ -587,14 +588,15 @@ def shelf():
     under = box(76.0, SH_Y0, Z_SH0 - 10.0, 81.0, ny0, Z_SH0).fuse(box(76.0, ny1, Z_SH0 - 10.0, 81.0, SH_Y1, Z_SH0))   # rib under the end plate, flush with the notch
     posts = [cyl((x, y, Z_SH0), 3.55, -TOF_POST_H) for x, y in TOF_HOLES]      # distance sensor posts, 2.4+ mm wall around the M2 pilot
     tab = box(CAM_TAB[0], CAM_TAB[1], Z_SH0, CAM_TAB[2], SH_Y0 + 1.0, Z_SH1)   # carries the camera's single hole
-    body = tidy(body.cut(notch).fuse([under, tab] + posts))
+    body = tidy(body.cut(notch).fuse([under] + ([tab] if CAMERA_ON_SHELF else []) + posts))
     body = fillet_all(body)
     cut = [cyl((MAG_X, MAG_Y, Z_SH0 - 1), (N17P_PILOT_D + TOL_MOTOR) / 2, SH_T + 2)]
     for x, y in MOTOR_HOLES:
         cut.append(cyl((x, y, Z_SH0 - 1), (N17P_HOLE + TOL_MOTOR) / 2, SH_T + 2))
-    for x, y in CAM_HOLES:                                                     # camera: M3 x 12 down through board, spacer, shelf; nut below
+    for x, y in (CAM_HOLES if CAMERA_ON_SHELF else ()):                        # camera: M3 x 12 down through board, spacer, shelf; nut below
         cut.append(cyl((x, y, Z_SH0 - 1), bolt(3) / 2, SH_T + 2))
-    cut.append(cyl((CAM_LENS_C[0], CAM_LENS_C[1], Z_SH0 - 1), (CAM_LENS_D + 1.0) / 2, SH_T + 2))   # lens through the shelf
+    if CAMERA_ON_SHELF:
+        cut.append(cyl((CAM_LENS_C[0], CAM_LENS_C[1], Z_SH0 - 1), (CAM_LENS_D + 1.0) / 2, SH_T + 2))   # lens through the shelf
     for x, y in TOF_HOLES:                                                     # distance sensor: M2 self-tapping from below, blind
         cut.append(cyl((x, y, Z_SH0 - TOF_POST_H - 0.01), M2_PILOT / 2, CAM_PILOT_DEPTH))
     cut.append(cyl((TOF_X1 + 1.2, TOF_C[1], Z_SH0 - 1), 2.0, SH_T + 2))         # its 5 wires (soldered to the pads) go up here
@@ -662,7 +664,8 @@ def harness_paths():
                                             (A, tuple(arm_harness_point(74.0))), (A, tuple(arm_harness_point(32.0))),
                                             (X, (31.7, 8.0, 136.5)), (X, (31.7, -27.6, 136.5)), (X, (13.0, -28.5, 142.0))]),
         # camera: from the board's two-hole end, over the screw heads, up beside the motor's +x face and over its top to J
-        'cable_wrist_camera': (3.5, [(E, (CAM_X, 37.5, Z_CAM0 + CAM_PCB[2] + 2.0)), (E, (CAM_X, 37.5, 77.0)), (E, (cx + 1.0, 36.5, 77.0)), (E, (cx + 1.0, 36.5, MOTOR_TOP + 2.0)), (E, (92.0, 36.5, MOTOR_TOP + 2.0)), (E, J)]),
+        **({'cable_wrist_camera': (3.5, [(E, (CAM_X, 37.5, Z_CAM0 + CAM_PCB[2] + 2.0)), (E, (CAM_X, 37.5, 77.0)), (E, (cx + 1.0, 36.5, 77.0)), (E, (cx + 1.0, 36.5, MOTOR_TOP + 2.0)), (E, (92.0, 36.5, MOTOR_TOP + 2.0)), (E, J)])}
+           if CAMERA_ON_SHELF else {}),
         # stepper: plug in the connector on the motor's +x face (VERIFY which side yours has), cable up and over the motor top to J
         'cable_wrist_stepper': (4.0, [(E, (cx + 2.1, MAG_Y, Z_SH1 + (N17P_CONN[2] + N17P_CONN[3]) / 2)), (E, (cx + 2.0, MAG_Y + 6.0, MOTOR_TOP - 2.0)),
                                       (E, (cx - 4.0, 30.0, MOTOR_TOP + 2.5)), (E, (95.0, 31.0, MOTOR_TOP + 2.5)), (E, (88.0, 35.4, J[2])), (E, J)]),
@@ -702,11 +705,12 @@ def bought():
     sh = cyl((MAG_X, MAG_Y, Z_SH1), N17P_SHAFT_D / 2, -N17P_SHAFT_LEN)
     B['nema17p_shaft'] = sh.cut(box(MAG_X + N17P_SHAFT_FLAT - N17P_SHAFT_D / 2, MAG_Y - 3, Z_SH1 - N17P_SHAFT_LEN - 1, MAG_X + 3, MAG_Y + 3, Z_SH1 + 1))
     B['electromagnet'] = cyl((MAG_X, MAG_Y, H_MID), MAG_D / 2, MAG_H)
-    B['camera_board'] = box(CAM_X - CAM_PCB[1] / 2, CAM_Y0, Z_CAM0, CAM_X + CAM_PCB[1] / 2, CAM_Y0 + CAM_PCB[0], Z_CAM0 + CAM_PCB[2]).cut(
-        [cyl((x, y, Z_CAM0 - 1), 1.6, CAM_PCB[2] + 2) for x, y in CAM_HOLES])          # back-side parts (3 mm, Egor) not modelled
-    B['camera_lens'] = cyl((CAM_LENS_C[0], CAM_LENS_C[1], Z_CAM0), CAM_LENS_D / 2, -CAM_LENS_L)
-    for i, (x, y) in enumerate(CAM_HOLES):
-        B['cam_spacer%d' % i] = cyl((x, y, Z_SH1), SPACER_OD / 2, SPACER_L).cut(cyl((x, y, Z_SH1 - 1), 2.1, SPACER_L + 2))
+    if CAMERA_ON_SHELF:
+        B['camera_board'] = box(CAM_X - CAM_PCB[1] / 2, CAM_Y0, Z_CAM0, CAM_X + CAM_PCB[1] / 2, CAM_Y0 + CAM_PCB[0], Z_CAM0 + CAM_PCB[2]).cut(
+            [cyl((x, y, Z_CAM0 - 1), 1.6, CAM_PCB[2] + 2) for x, y in CAM_HOLES])          # back-side parts (3 mm, Egor) not modelled
+        B['camera_lens'] = cyl((CAM_LENS_C[0], CAM_LENS_C[1], Z_CAM0), CAM_LENS_D / 2, -CAM_LENS_L)
+        for i, (x, y) in enumerate(CAM_HOLES):
+            B['cam_spacer%d' % i] = cyl((x, y, Z_SH1), SPACER_OD / 2, SPACER_L).cut(cyl((x, y, Z_SH1 - 1), 2.1, SPACER_L + 2))
     zt = Z_SH0 - TOF_POST_H
     cx, cy, ch = TOF_COVER
     B['tof_board'] = box(TOF_X0, TOF_C[1] - 10.0, zt - TOF_PCB_T, TOF_X1, TOF_C[1] + 10.0, zt).fuse(
