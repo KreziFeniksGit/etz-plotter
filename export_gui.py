@@ -14,6 +14,19 @@ try:
     import wrist_module as W
     import frame as F
     import dfm
+    import threading
+    import chains as C
+
+    def _warm_chain_sweeps():
+        # v2.21: the chain link's 2D swing fuse (54 poses) overflows the GUI main thread's small stack (crash, no
+        # traceback); build the 4 cached shapes in a worker thread with a ~128 MB stack first (256 MB is refused on Windows). Same geometry.
+        for prof in ('in', 'out'):
+            for which in ('next', 'prev'):
+                C._sweep2d(prof, which)
+    threading.stack_size(128 * 1024 * 1024 - 4096)
+    _t = threading.Thread(target=_warm_chain_sweeps)
+    _t.start()
+    _t.join()
 
     BRANCH_ORDER = ['Base_and_Y_axis', 'Y_carriage_and_X_axis', 'Wrist_module', 'Electronics_and_controls', 'Cables_and_chains', 'Fasteners', 'Field_reference']
 
@@ -65,7 +78,6 @@ try:
             ax, deg = A.print_orient(k)
             p = dfm.orient(s, ax, deg)
             p.exportStep(os.path.join(pdir, fn + '.step'))
-    import chains as C
     for k, (s, q) in C.printed_chain_parts().items():     # v2.21 printed cable chain (quantities in docs/print_log.md)
         dfm.orient(s, App.Vector(1, 0, 0), 0).exportStep(os.path.join(pdir, '%s_x%d.step' % (k, q)))
     wparts, _ = W.build_all()

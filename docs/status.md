@@ -33,9 +33,9 @@ The whole device is modelled in FreeCAD (Python scripts), checked and exported:
   45 deg supports under the top bar and the stop wedges) and 20..28 sharp internal edges (left by the neighbour-swing
   cut). Accepted for these 3 small parts: the thin bits are tips, not load paths. Stability: tipping 17.9 m/s2, worst
   rail moment 2.13 N m, sag 0.20 mm, servo 20.6 % of stall. Assembly simulation 0 problems. Not printed or tested
-  yet: the snap fit and bend. The 3 chain STEP files were exported without the GUI; the coloured whole-device STEP /
-  FCStd in `out/` are still v2.20 (the GUI export quit at once while another FreeCAD window was open): rerun
-  `fcgui.bat export_gui.py` with FreeCAD closed.
+  yet: the snap fit and bend. Export + verify_step ok (547 valid solids: 7 fewer links than v2.20). The GUI export
+  first crashed with no traceback: the 54-pose chain swing fuse overflows the GUI main thread's stack, so
+  `export_gui.py` now builds those shapes in a worker thread with a big stack first.
 - v2.20: whole-device run clean (static_park {}, 54-pose sweep, 16-pose fastener sweep, detailed models, every printed
   part DFM thin 0 / sharp 0 / overhang 0; post_foot min wall 3.98, camera_mount 2.42), parked in zones. The first run
   found 3 touches, fixed: Y carriage zip tie in the foot flange (tie + bundle 2.5 mm to +x), a socket bolt head in the
