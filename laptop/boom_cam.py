@@ -1,7 +1,7 @@
 """
 Boom camera app (2 Dec): the camera glued on the X idler bracket looks down at the whole width of the field and rides
-with the Y carriage; X moves do not move it. The wrist hides the bottom of every picture, so only the clear band
-above it is used. One window shows the camera; you type in the terminal. Firmware commands (servo 20, linemm 50 100,
+with the Y carriage; X moves do not move it. The wrist hides part of every picture (it rides with the camera, so
+calib finds it as the part that never changes): only the rest is used. One window shows the camera; you type in the terminal. Firmware commands (servo 20, linemm 50 100,
 mag on, ...) go straight to the board, plus:
   look      photo now: dots and marks found, saved to laptop/out/bcam_look.png
   calib     lens + camera motion. Needs the empty sheet (no checkers) on the table and the axes zeroed.
@@ -35,7 +35,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, 'out')
 H_TABLE = M.CHECKER_H            # magnet face height that puts a held checker on the table
 MIN_DOTS = 6                     # a photo with fewer indexed dots uses the camera model instead of its own dots
-BAD_EVENTS = ('CRASH', 'HOT ', 'battery stop', 'no answer', 'q stopped', 'watchdog')   # -> stop everything, abort
+MASK_FILE = os.path.join(HERE, 'bcam_mask.png')   # picture pixels the wrist hides (black), from calib
+BAD_EVENTS =('CRASH', 'HOT ', 'battery stop', 'no answer', 'q stopped', 'watchdog')   # -> stop everything, abort
 
 
 def h3(A):
@@ -61,30 +62,37 @@ class Photo:
     """one picture and what was measured in it. Pixels are lens-corrected once the lens is known."""
     def __init__(self, img, ay, app):
         self.ay, self.raw = ay, img
-        self.lens = app.K is not None
-        self.img = cv2.undistort(img, app.K, app.dist, None, app.K) if self.lens else img
-        pts = G.find_dots(img)
-        self.dots = G.undistort_pts(pts, app.K, app.dist) if self.lens else pts
-        fix = (lambda p: G.undistort_pts(p, app.K, app.dist)) if self.lens else None
-        self.Hm, self.mark_seed = G.mark_guess(img, app.v.det, fix)
+        K, dist = app.lens()
+        self.img = cv2.undistort(img, K, dist, None, K)
+        self.raw_dots = G.find_dots(img)
+        self.dots = G.undistort_pts(self.raw_dots, K, dist)
+        self.Hm, self.mark_seed = G.mark_guess(img, app.v.det, lambda p: G.undistort_pts(p, K, dist))
         self.known = {}
         self.H = None                    # px -> field mm from this photo's own dots
 
     def index(self, guess=None, seed=None):
-        """match dots to cells: by a field mark in view, else by guess (field -> px) around seed (field mm)"""
-        if self.Hm is not None:
-            guess, seed = self.Hm, self.mark_seed
-        if guess is None:
-            return False
-        self.known = G.index_dots(self.dots, guess, seed)
-        if len(self.known) >= MIN_DOTS and len({c[0] for c in self.known}) > 1 and len({c[1] for c in self.known}) > 1:
-            src = np.float64([self.known[c] for c in self.known]); dst = np.float64([F.cell_centre(*c) for c in self.known])
+        """match dots to cells: by a field mark in view and / or by guess (field -> px) around seed (field mm);
+        the one that matches more dots wins"""
+        best = {}
+        for g, s in ((self.Hm, self.mark_seed), (guess, seed)):
+            if g is not None:
+                k = G.index_dots(self.dots, g, s)
+                if len(k) > len(best):
+                    best = k
+        self.known = best
+        self.H = None
+        if len(best) >= MIN_DOTS and len({c[0] for c in best}) > 1 and len({c[1] for c in best}) > 1:
+            src = np.float64([best[c] for c in best]); dst = np.float64([F.cell_centre(*c) for c in best])
             self.H, _ = cv2.findHomography(src, dst)
-        return bool(self.known)
+        return bool(best)
 
-    def pairs(self):
+    def pairs(self, raw=False):
+        """(field mm, px) of the matched dots; raw=True: the camera's own pixels (before the lens correction)"""
         cells = sorted(self.known)
-        return np.float64([F.cell_centre(*c) for c in cells]), np.float64([self.known[c] for c in cells])
+        px = np.float64([self.known[c] for c in cells])
+        if raw and len(px):
+            px = np.float64([self.raw_dots[np.argmin(np.hypot(*(self.dots - q).T))] for q in px])
+        return np.float64([F.cell_centre(*c) for c in cells]), px
 
 
 class BoomApp(App):
@@ -103,6 +111,8 @@ class BoomApp(App):
         self.yref = c.get('bcam_yref', 0.0)
         self.A = np.array(c['bcam_A'], float).reshape(2, 3) if c.get('bcam_A') else None   # calib sheet -> axis mm
         self.abort = None                  # bad event text: everything stopped, the command is aborted
+        m = cv2.imread(MASK_FILE, cv2.IMREAD_GRAYSCALE) if os.path.exists(MASK_FILE) else None
+        self.mask = m > 127 if m is not None else None                                     # True = not hidden by the wrist
 
     # ------------------------------------------------------------ board
     def pump(self):
@@ -182,6 +192,12 @@ class BoomApp(App):
         return p
 
     # ------------------------------------------------------------ camera model
+    def lens(self):
+        if self.K is not None:
+            return self.K, self.dist
+        h, w = self.photo_size
+        return G.default_lens((w, h))
+
     def Hc(self, ay):
         """table model at Y = ay: linear between the two nearest calib photos, the end one beyond"""
         ys = [t[0] for t in self.tab]
@@ -202,10 +218,17 @@ class BoomApp(App):
         """px -> axis mm for a photo taken at Y = ay"""
         return h3(self.A) @ self.Hcal(ay)
 
-    def clear(self, p):
-        """pixels in the clear band (above the wrist)"""
-        v0, v1 = self.band
-        return (p[:, 1] >= v0) & (p[:, 1] <= v1)
+    def clear(self, p, r=0.0):
+        """points (px) not hidden by the wrist (with r: the whole circle of radius r px round them)"""
+        p = np.atleast_2d(np.asarray(p, float))
+        h, w = self.mask.shape
+        ok = np.ones(len(p), bool)
+        for dx, dy in [(0, 0)] + ([(r, 0), (-r, 0), (0, r), (0, -r), (.7 * r, .7 * r), (-.7 * r, .7 * r), (.7 * r, -.7 * r), (-.7 * r, -.7 * r)] if r else []):
+            u = np.round(p[:, 0] + dx).astype(int); v = np.round(p[:, 1] + dy).astype(int)
+            inside = (u >= 0) & (u < w) & (v >= 0) & (v < h)
+            ok &= inside
+            ok[inside] &= self.mask[v[inside], u[inside]]
+        return ok
 
     # ------------------------------------------------------------ commands
     def look(self):
@@ -218,15 +241,16 @@ class BoomApp(App):
         p.index(guess, seed)
         self.log('look at Y %.1f: %d dots, %d matched to cells (%s), mark %s, lens %s' % (
             p.ay, len(p.dots), len(p.known), ' '.join(sorted(F.cell_name(c) for c in p.known)) or '-',
-            'in view' if p.Hm is not None else 'not in view', 'corrected' if p.lens else 'not calibrated'))
+            'in view' if p.Hm is not None else 'not in view', 'measured' if self.K is not None else 'default guess'))
         out = G.draw(p.img, p.dots, p.known)
-        if self.band:
-            cv2.line(out, (0, int(self.band[1])), (out.shape[1], int(self.band[1])), (0, 255, 255), 2)
+        if self.mask is not None:
+            out[~self.mask] = (out[~self.mask] * 0.4).astype(np.uint8)          # hidden by the wrist: darkened
         os.makedirs(OUT, exist_ok=True); cv2.imwrite(os.path.join(OUT, 'bcam_look.png'), out)
         self.log('picture: laptop/out/bcam_look.png')
 
     def calib(self):
-        self.K = self.dist = None                     # measure the lens from scratch
+        # the dots are matched on lens-corrected photos (the last calib's lens, or the default for this camera),
+        # then the lens is measured again from the raw dots
         ty = self.cal['travel_y']
         bx = 0.0
         # 1. find a field mark: the camera sees the whole width, so a sweep along Y meets mark 27 or 28
@@ -244,20 +268,23 @@ class BoomApp(App):
             ys.append(0.0)
         if max(ys) < ty - 15.0:
             ys.append(ty)
-        views, ef = [], None
+        views, shots, ef = [], [], None
+        os.makedirs(os.path.join(OUT, 'calib'), exist_ok=True)
         for ay in ys:
             self.move(bx, ay)
             p = self.photo()
-            if p.Hm is None:
+            shots.append(p)
+            guess = seed = None
+            if views:                                              # from the nearest good photo, moved by the Y step
                 near = min(views, key=lambda q: abs(q.ay - p.ay))
                 d = (p.ay - near.ay) * (ef if ef is not None else np.zeros(2))
                 guess = np.linalg.inv(near.H) @ tr(-d)              # field -> px of this photo
                 h, w = p.img.shape[:2]
-                p.index(guess, apply(near.H, [(w / 2, h / 3)])[0] + d)
-            else:
-                p.index()
-            os.makedirs(os.path.join(OUT, 'calib'), exist_ok=True)
-            cv2.imwrite(os.path.join(OUT, 'calib', 'y%03d.jpg' % round(p.ay)), cv2.resize(G.draw(p.raw, p.dots, p.known), (960, 540)))
+                seed = apply(near.H, [(w / 2, h / 3)])[0] + d
+            p.index(guess, seed)                                   # (and from a mark in view: the better one)
+            name = os.path.join(OUT, 'calib', 'y%03d' % round(p.ay))
+            cv2.imwrite(name + '_raw.jpg', p.raw, [cv2.IMWRITE_JPEG_QUALITY, 92])
+            cv2.imwrite(name + '.jpg', cv2.resize(G.draw(p.img, p.dots, p.known), (960, 540)))
             if p.H is None:
                 self.log('  Y %.0f: only %d dots matched, photo skipped (past the end of the sheet?)' % (p.ay, len(p.known))); continue
             views.append(p)
@@ -271,10 +298,10 @@ class BoomApp(App):
             raise RuntimeError('too few good photos (%d): is the sheet empty and lit?' % len(views))
         # 3. lens from all photos, then a straight-line camera model: field = Hf(px) + (Y - yref) * ef
         h, w = views[0].raw.shape[:2]
-        rms, self.K, self.dist = G.lens_fit([q.pairs() for q in views], (w, h))
+        rms, self.K, self.dist = G.lens_fit([q.pairs(raw=True) for q in views], (w, h))
         per = []                                                   # (ay, undistorted px, field mm)
         for q in views:
-            src, px = q.pairs()
+            src, px = q.pairs(raw=True)
             per.append((q.ay, G.undistort_pts(px, self.K, self.dist), src))
         U = np.vstack([p[1] for p in per]); Fm = np.vstack([p[2] for p in per])
         Y = np.concatenate([np.full(len(p[2]), p[0]) for p in per])
@@ -301,8 +328,26 @@ class BoomApp(App):
         if len(tab) < 2:
             raise RuntimeError('too few good photos for the camera model (pictures: laptop/out/calib/)')
         tab.sort(key=lambda t: t[0])
-        v1 = min(h, float(U[:, 1].max()) + 0.5 * F.CELL * self.px_mm(Hf, U))
-        self.band = [0.0, round(v1, 1)]
+        # 5. what the wrist hides: it rides with the camera, so it stands still in every photo while the sheet slides
+        #    past. Still AND coloured or dark (white table / paper that never changes stays usable).
+        stack = np.float32([cv2.resize(cv2.cvtColor(cv2.undistort(q.raw, self.K, self.dist, None, self.K), cv2.COLOR_BGR2GRAY),
+                                       (w // 4, h // 4)) for q in shots])
+        hsv = cv2.cvtColor(cv2.resize(cv2.undistort(shots[0].raw, self.K, self.dist, None, self.K), (w // 4, h // 4)),
+                           cv2.COLOR_BGR2HSV)
+        still = (stack.std(axis=0) < 10.0) & ((hsv[..., 1] > 60) | (hsv[..., 2] < 120))
+        m = cv2.morphologyEx(still.astype(np.uint8) * 255, cv2.MORPH_OPEN, np.ones((5, 5), np.uint8))
+        n, lab, stats, _ = cv2.connectedComponentsWithStats(m)
+        hide = np.zeros_like(m)
+        for i in range(1, n):
+            x, y, bw, bh, area = stats[i]
+            if area > 0.005 * m.size and (x == 0 or y == 0 or x + bw >= m.shape[1] or y + bh >= m.shape[0]):
+                hide[lab == i] = 255                                 # big and at the picture edge = the wrist
+        hide = cv2.dilate(hide, np.ones((9, 9), np.uint8))           # + ~2 mm round it
+        self.mask = cv2.resize(hide, (w, h), interpolation=cv2.INTER_NEAREST) == 0      # True = clear
+        cv2.imwrite(MASK_FILE, (self.mask * 255).astype(np.uint8))
+        rows = self.mask[:, w // 4:3 * w // 4].mean(axis=1) > 0.5
+        v = np.nonzero(rows)[0]
+        self.band = [float(v.min()), float(v.max())]
         self.tab, self.ef, self.yref, self.A = tab, ef, yref, None
         c = self.cal
         for k in ('bcam_G', 'bcam_e', 'bcam_Hf', 'bcam_A'):           # older / now invalid (the sheet may have moved)
@@ -317,7 +362,8 @@ class BoomApp(App):
         self.log('  the picture moves %.3f field mm per Y mm (1.000 = Y steps/mm right: real Y steps/mm %.2f, '
                  'IF the print is exact: check mark 27 to 28 = 224 mm with a ruler)' % (
                      np.linalg.norm(ef), c['steps_per_mm_y'] / np.linalg.norm(ef)))
-        self.log('  clear band: picture rows 0..%.0f of %d (below = the wrist). Photos: laptop/out/calib/. Next: offset' % (v1, h))
+        self.log('  the wrist hides %.0f %% of the picture (mask: laptop/bcam_mask.png, white = used). Photos: '
+                 'laptop/out/calib/. Next: offset' % (100.0 * (1.0 - self.mask.mean())))
         self.move(bx, ym)
 
     def px_mm(self, Hf, U):
@@ -333,7 +379,7 @@ class BoomApp(App):
         for col, X, Y, cell in self.v.checkers(p.img):
             u, vv = self.v.to_image([(X, Y)])[0]
             r = 14.0 * self.px_mm(Hpf, np.array([[u, vv]]))
-            if r <= u <= w - r and self.band[0] + r <= vv <= self.band[1] - r:
+            if self.clear([(u, vv)], r)[0]:                       # the whole disc in view, not under the wrist
                 found.append((X, Y))
         if not found:
             return None
@@ -342,7 +388,7 @@ class BoomApp(App):
         return min(found, key=lambda f: math.dist(f, expect)) if expect is not None else found[0]
 
     def offset(self):
-        if not self.tab or self.K is None:
+        if not self.tab or self.K is None or self.mask is None:
             raise RuntimeError('run calib first')
         tx, ty = self.cal['travel_x'], self.cal['travel_y']
         bx = self.cal.get('bcam_x', 0.0)
@@ -390,7 +436,7 @@ class BoomApp(App):
 
     def sweep(self):
         """photos along the whole Y travel, spaced by 3/4 of the clear band"""
-        if self.A is None or self.K is None or not self.tab:
+        if self.A is None or self.K is None or not self.tab or self.mask is None:
             raise RuntimeError('run calib and offset first')
         bx = self.cal.get('bcam_x', 0.0)
         w, h = self.cal['bcam_size']
@@ -420,7 +466,7 @@ class BoomApp(App):
         w, h = self.cal['bcam_size']
         for p in photos:
             guess = np.linalg.inv(self.Gk(p.ay)) @ h3(self.Tfa)                    # field -> axis -> px
-            seed = apply(np.linalg.inv(guess), [(w / 2, self.band[1] / 2)])[0]
+            seed = apply(np.linalg.inv(guess), [(w / 2, (self.band[0] + self.band[1]) / 2)])[0]
             if not p.known:
                 p.index(guess, seed)                    # (a photo with a mark in view uses the mark)
             f, px = p.pairs()
@@ -452,11 +498,10 @@ class BoomApp(App):
                         X, Y = self.v.to_field([c.reshape(4, 2).mean(axis=0)])[0]
                         codes.append(('aruco %d' % int(i), float(X), float(Y), F.cell_of(X, Y)))
             top, Tv = self.v.topdown(p.img)
-            hh, ww = p.img.shape[:2]
-            yy, xx = np.mgrid[0:hh, 0:ww]
-            v0, v1 = self.band
-            wimg = np.minimum(np.minimum(xx, ww - 1 - xx), np.minimum(yy - v0, v1 - yy)).astype(np.float32) + 1.0
-            wimg[(yy < v0) | (yy > v1)] = 0.0
+            # weight: distance from the picture edge or the wrist (pixels nearer the middle of the clear part win)
+            m = self.mask.astype(np.uint8)
+            m[0, :] = m[-1, :] = 0; m[:, 0] = m[:, -1] = 0
+            wimg = cv2.distanceTransform(m, cv2.DIST_L2, 3).astype(np.float32)
             wtop = cv2.warpPerspective(wimg, Tv @ Hpf, (top.shape[1], top.shape[0]))
             if mosaic is None:
                 mosaic, best = np.zeros_like(top), np.zeros(top.shape[:2], np.float32)
@@ -569,8 +614,6 @@ def main():
         if app.cal.get('bcam_size') and list(app.cal['bcam_size']) != [w, h] and not warned:
             print('WARNING: the camera gives %d x %d, calib was made at %d x %d: run calib again' % (w, h, *app.cal['bcam_size']))
             warned = True
-        if app.band:
-            cv2.line(img, (0, int(app.band[1])), (w, int(app.band[1])), (0, 255, 255), 2)
         cv2.imshow('boom camera (type commands in the terminal)', cv2.resize(img, (960, 960 * h // w)))
         if (cv2.waitKey(1) & 0xFF) == 27:
             break

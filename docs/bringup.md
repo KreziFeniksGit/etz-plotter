@@ -98,6 +98,10 @@ remove the stopper - the block could run off the rail and lose its balls.
   are zeroed, and any CRASH / driver without power / battery stop / watchdog / HOT event sends `stop` and aborts the
   command. The dot fit was 4.1 mm (too loose): calib now keeps one model per Y position (the camera may tilt along Y),
   prints each photo's fit and saves the photos in `laptop/out/calib/`. Dots end past Y ~200 (end of the sheet).
+  **Second calib (2 Dec):** every photo fits within 0.46 mm, the whole model within 0.73 mm (was 4.1); Y moves 1.011
+  field mm per mm (Y steps/mm 79.75 IF the print is to scale: measure mark 27 -> 28 = 224 mm). With X at 0 the wrist
+  only hides the bottom-left corner (not a strip): calib now masks the still part of the picture. At Y 0 / 70 the
+  dots next to the mark did not match (mark in the bent picture corner): matching now runs on lens-corrected photos.
 - First photo (2 Dec): the whole field width in one picture (~8 px/mm), the wrist hides the bottom third; lens
   correction from the grid dots brings the worst dot from 1.5 to 0.33 mm. Mark 27 has only ~13 mm spare at the
   picture edge (a sheet pushed 5 mm and turned 3 deg may lose it; the dots still locate the sheet).

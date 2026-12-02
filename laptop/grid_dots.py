@@ -136,6 +136,15 @@ def lens_fit(views, size):
     rms, K, dist, _, _ = cv2.calibrateCamera(obj, img, (w, h), K, np.zeros(5), flags=flags)
     return rms, K, dist
 
+DIST_GUESS = (-0.27, 0.11)  # k1, k2 of the DF-1901A at HFOV_GUESS, measured by boom_cam calib (2 Dec, two runs)
+
+def default_lens(size):
+    """K, dist before any calib: good enough to match the dots, calib then measures the real ones"""
+    w, h = size
+    f = w / 2 / np.tan(np.radians(HFOV_GUESS / 2))
+    return (np.array([[f, 0, w / 2], [0, f, h / 2], [0, 0, 1]], np.float64),
+            np.array([DIST_GUESS[0], DIST_GUESS[1], 0, 0, 0], np.float64))
+
 def undistort_pts(pts, K, dist):
     if len(pts) == 0:
         return np.zeros((0, 2))
