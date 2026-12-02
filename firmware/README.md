@@ -38,7 +38,7 @@ defaults; set the motor values again (or `tune`) and `save`.
 | What | How |
 |---|---|
 | **Heat guard** | each motor's temperature is estimated from its current (steady rise = 80 K x (I / I_rated)^2, time constant tau). At 70 C the standing current drops to 20 %; at 90 C the motor stops and its driver goes off until it is below 65 C. `cur` cannot go above the motor's rated current. The model's numbers (80 K, tau) are typical values: VERIFY with a finger / thermometer after a long run |
-| **Crash detection** | while a motor moves, its load reading (StallGuard) is read every 5 ms. A sudden drop below 30 % of the normal value (2 readings in a row) = it hit something: all motors stop at once, the event goes to the black box and the axis is marked "position not trusted" until `zero` / homing. `crash x 0` turns it off for a motor |
+| **Crash detection** | while a motor moves, its load reading (StallGuard) is read every 5 ms. A sudden drop below 30 % of the normal value (2 readings in a row) = it hit something: all motors stop at once, the event goes to the black box and the axis is marked "position not trusted" until `zero` / homing. `crash x 0` turns it off for a motor. If the learnt normal is under 20 (the driver gives no usable reading: X read 0 after waking from idle, 2 Dec) it never trips for that move |
 | **Idle off** | a driver that has not moved for 60 s turns off; the next move turns it back on |
 | **Laptop watchdog** | with `wd <ms>` set, the motors stop if no command / ping arrives in time |
 | **Long commands** | `selftest`, `tune`, `test`, `home` still answer `ping` and `json`, and `stop` aborts them; other commands get `err busy (...)` |

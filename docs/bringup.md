@@ -108,6 +108,9 @@ remove the stopper - the block could run off the rail and lose its balls.
   motion is measured from the marks 27 and 28, and every other photo is matched from the nearest mark photo. Replayed
   on Egor's saved photos: all 10 good photos fit within 0.8 mm; Y motion 1.009 field mm per mm; the wrist mask hides
   10 % (the yellow plate, bottom left). Three of the photos are now a self-test (`test_data/sweep_y*`).
+  **False crashes (2 Dec):** `CRASH x: load 0 (normal 0)` twice, each right after "idle x: driver back on": X's load
+  reading stayed 0 through the move, so 0 counted as a crash. Firmware: no trip while the learnt normal is under 20.
+  Open: why X reads 0 (StallGuard needs StealthChop and a speed above its threshold; check `status` / `reg x`).
 - First photo (2 Dec): the whole field width in one picture (~8 px/mm), the wrist hides the bottom third; lens
   correction from the grid dots brings the worst dot from 1.5 to 0.33 mm. Mark 27 has only ~13 mm spare at the
   picture edge (a sheet pushed 5 mm and turned 3 deg may lose it; the dots still locate the sheet).

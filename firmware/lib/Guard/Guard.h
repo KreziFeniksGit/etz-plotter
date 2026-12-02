@@ -36,7 +36,9 @@ public:
   // one load sample while moving; returns true = crash
   bool sample(uint16_t sg, uint32_t speed) {
     if (!pct || speed < minSpeed) return false;
-    if (n_ >= LEARN && (sg == 0 || sg * 100UL < (uint32_t)avg_ * pct)) {
+    // a learnt normal near 0 means this driver gives no usable load reading (2 Dec: X read 0 all through a move
+    // after waking from idle -> false CRASH): then nothing can be judged, so it never trips
+    if (n_ >= LEARN && avg_ >= MIN_NORMAL && (sg == 0 || sg * 100UL < (uint32_t)avg_ * pct)) {
       if (++low_ >= 2) return true;               // two low readings in a row: not noise
       return false;
     }
@@ -50,6 +52,7 @@ public:
   uint16_t minSeen = 0;          // lowest normal reading in this move (for auto-tune)
 private:
   static constexpr uint8_t LEARN = 6;
+  static constexpr uint16_t MIN_NORMAL = 20;     // StallGuard units (0..510): below this the reading is not trusted
   uint16_t avg_ = 0;
   uint8_t n_ = 0, low_ = 0;
 };
