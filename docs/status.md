@@ -79,6 +79,12 @@ The whole device is modelled in FreeCAD (Python scripts), checked and exported:
    parallax up to ~10 mm (correct with the TOF height), the wrist shelf may hide the left edge, wait for the boom to settle,
    parked footprint not checked. Decide after the HFOV measurement and the first real scan; the full ETZ tasks (is the
    checker's angle or picture read?) also decide it. Vault: `vault/Components/DF-1901A camera.md`.
+   **2 Dec:** `laptop/cam_app.py` (calib / offset / find / scan, simulator-tested) showed that the wrist camera (40 mm +x
+   of the magnet) cannot get over row Е and mark 29. Egor saw the same on the real camera and decided: camera on top
+   of the X 2020 profile (boom), one sweep along Y. Estimate: lens near the boom's +x end (x ~490, z ~175) sees
+   ~250 mm across x if HFOV is 72 deg (needed: cells + marks x 395..590 plus sheet tolerance, ~235 mm), so 2-3 photos
+   cover the field. Risks: HFOV unmeasured; the wrist module hangs between camera and field (take photos at several Y,
+   each spot seen from one where the wrist is not over it); stack parallax up to ~17 mm at the picture edge.
 5. Organisers: is a self-designed PCB with plug-in TMC2209 allowed; V pin of connectors A and B.
 6. PCB v1.0 routed (`pcb/`): before ordering, Egor sends photos of the ESP32 board, TMC2209, Mini560 Pro, BSS138 module, motor plugs; fix pinouts, re-route, order from JLCPCB.
 7. Not modelled: magnet leads (loose coil, they turn with the wrist). VERIFY which side the 17HS4023S connector is on (modelled on +x) and where the servo lead leaves its case.

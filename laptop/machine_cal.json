@@ -5,5 +5,7 @@
  "steps_per_mm_x": 80.8,
  "steps_per_mm_y": 80.6,
  "speed_x": 8200.0,
- "speed_y": 8200.0
+ "speed_y": 8200.0,
+ "travel_x": 150.0,
+ "travel_y": 339.0
 }

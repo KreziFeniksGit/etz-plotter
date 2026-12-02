@@ -7,6 +7,15 @@ open wire), the watchdog, and has buttons: turns, zero, on / off (free), reverse
 command line and a log. `esp_link.py` = the connection (no board reset on connect, status stream, ping every 0.4 s:
 the firmware stops the motors if the laptop goes silent for 1.5 s).
 
+## Camera app (`cam_app.py`, 2 Dec)
+`laptop\.venv\Scripts\python laptop\cam_app.py COM5 1` (port, camera index; `--demo` = twin + simulated camera,
+`--test` = self-test). A live camera window and a terminal. Type `calib` (camera scale/turn from two 15 mm moves),
+`offset` (checker centred under the magnet -> camera-to-magnet offset), `find` (marks 27/28/29 -> where the sheet
+lies), `scan` (photo grid -> mosaic `out/scan_mosaic.png`, checker map `out/scan_map.png`, and a NOT SEEN list of
+cells the camera cannot get over), `detect`, `look`. Other lines go straight to the ESP32 (serial-monitor style).
+Results go to `machine_cal.json` (`cam_A`). **Tested only on the simulator** (camera on the wrist shelf, as modelled);
+the real camera is moving to the boom (see `docs/status.md` item 4), which needs a new calib/scan mode.
+
 ## Vision (OpenCV)
 
 Finds the field by its ArUco marks (27, 28, 29), then the coloured checkers (red, green, blue, yellow, magenta) and QR

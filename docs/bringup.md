@@ -84,6 +84,8 @@ remove the stopper - the block could run off the rail and lose its balls.
 - Before every power-on set the wrist to its mark by hand (no home sensor). `wrist 0` must then point it at the mark.
 
 ## 9. Camera (after the camera is chosen)
+- Camera app (2 Dec): `python laptop/cam_app.py COM5 1`, then `calib` -> `offset` -> `find` -> `scan`
+  (`laptop/README.md`). Written for the wrist camera; the boom camera needs a new mode (status item 4).
 - Intrinsics: print a chessboard, 15 photos, OpenCV calibrateCamera (script to be written).
 - Camera -> magnet offset: put a checker under the magnet, move the camera over it, read its position in the image;
   the difference = the offset (to be added to machine.py).

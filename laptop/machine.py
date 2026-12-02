@@ -31,6 +31,8 @@ DEFAULTS = {
     # firmware axis zero = home switch; the carriage position there (VERIFY at bring-up: home, then measure)
     'home_pxb': 287.0, 'home_pyc': 40.0,
     'steps_per_mm_x': 80.0, 'steps_per_mm_y': 80.0,       # GT2 belt, 20T pulley, 200 steps x 16 microsteps
+    'travel_x': 165.0, 'travel_y': 336.0,                 # axis travel from the zero, mm (= firmware xmax / ymax)
+    'cam_A': None,                                         # camera picture -> machine mm (cam_app.py calib + offset)
     'steps_per_deg_w': 3200.0 / 360.0,                     # wrist motor drives the magnet hub directly
     # servo pulse for the arms level (h = H_MID) and pulse change per degree of arm angle (VERIFY: calibrate h = 5 / 40)
     'servo_us_level': 1500.0, 'servo_us_per_deg': 10.0, 'servo_sign': 1.0,
