@@ -55,7 +55,7 @@ GPIO 38 and 48: one of them drives the board's RGB LED (48 on v1.0, 38 on v1.1);
 | 1 | Magnet MOSFET gate (on the power board) | 100 R in series, 100 k gate to GND there; 100N03A (UMW, TO-252, logic level); SS34 across the magnet. Firmware v5: LEDC PWM 20 kHz, 100 % for 150 ms then 40 % hold, off after 30 s on (`mag on/off`). Low-side switch only: no reverse release pulse possible |
 | 2 | Battery voltage (ADC1_CH1) | divider 100 k / 15 k on the power board. Firmware v5: read every 100 ms, averaged over ~8; `event battery low` below 14.8 V, `event battery stop` + moves refused below 14.0 V; under 5 V = no battery (USB bench), guard off |
 | 42 | Stop sense | high = drive bus on (divider 100 k / 22 k on the power board) |
-| 41 | Servo PWM (MG996R) | LEDC, 50 Hz (14 bit); 1 k in series on the power board; servo on its own 5 V rail. Firmware v5: `servo <us>` 500..2500, slew 1500 us/s; no pulse until the first command |
+| 41 | Servo PWM (MG996R) | LEDC, 50 Hz (14 bit); 1 k in series on the power board; servo on its own 5 V rail. Firmware v5: `servo <deg 0..180>` or `servo <us 500..2500>`, slew 1500 us/s; no pulse until the first command |
 | 40 / 39 | I2C SDA / SCL -> distance sensor (TOF400C) | 4.7 k pull-ups to 3V3 at the plug; XSHUT tied to 3V3 (sensor always on) |
 | 38 | X home switch (input only) | to GND, internal pull-up; wire the NC contact so a broken wire reads as "pressed". Firmware: HIGH = pressed or broken wire; `home x` searches towards it (default the X 0 end, VERIFY) |
 | 48 | Y home switch (input only) | same as X |

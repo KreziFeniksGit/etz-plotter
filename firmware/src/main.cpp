@@ -787,7 +787,8 @@ void help() {
     "  home x|y|all        find the home switch, position = home offset\r\n"
     "  gomm <axis> <mm>    absolute (wrist: degrees);  linemm <x mm> <y mm>  straight XY line\r\n"
     "  wrist <deg>         absolute wrist angle, shorter way round, 0 = the hand-set mark (zero w)\r\n"
-    "  servo <us> | servo off   lift servo pulse 500..2500 us, speed-limited ('event servo done' at the end)\r\n"
+    "  servo <deg> | servo <us> | servo off   lift servo: 0..180 deg (0 = 500 us) or a pulse 500..2500 us,\r\n"
+    "                      speed-limited ('event servo done' at the end)\r\n"
     "  mag on | mag off    magnet: full power, then hold %; switches off by itself after the guard time\r\n"
     "  led red 0|1         red LED;  the start button sends 'event start'\r\n"
     "  q <command> | q wait <ms> | qrun | qclear | qstat   move queue: lines run one after another\r\n"
@@ -853,9 +854,14 @@ void command(bool fromQueue) {
   // lift, magnet, LED
   if (con.is(0, "servo")) {
     if (con.is(1, "off")) { lift.off(); con.reply("ok servo off"); return; }
-    if (con.words() < 2) { con.reply("err servo <us 500..2500> | servo off"); return; }
-    uint16_t us = lift.set(constrain(con.argInt(1), 500L, 2500L), cfg.servoMin, cfg.servoMax, cfg.servoSlew);
-    con.reply("ok servo %u", us); return;
+    // 0..180 = degrees (0 deg = 500 us, 180 deg = 2500 us, as bench/servo_test), 500..2500 = pulse in us (laptop programs)
+    float v = con.words() < 2 ? -1.0f : con.argFloat(1);
+    if (con.words() < 2 || v < 0.0f || (v > 180.0f && v < 500.0f) || v > 2500.0f) {
+      con.reply("err servo <deg 0..180> | <us 500..2500> | servo off"); return;
+    }
+    float req = v <= 180.0f ? 500.0f + v * (2000.0f / 180.0f) : v;
+    uint16_t us = lift.set((uint16_t)lroundf(req), cfg.servoMin, cfg.servoMax, cfg.servoSlew);
+    con.reply("ok servo %u (%.1f deg)", us, (us - 500.0f) * 180.0f / 2000.0f); return;
   }
   if (con.is(0, "mag")) {
     if (con.is(1, "on")) magnet.on(cfg.magKickMs, cfg.magHold, cfg.magMaxS);

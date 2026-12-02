@@ -391,11 +391,14 @@ class Twin:
             if c == 'led':
                 self.led_red = int(a[-1]); r('ok led red %d' % self.led_red); return
             if c == 'servo':
-                us = max(500.0, min(2500.0, float(a[0])))
+                v = float(a[0])                      # 0..180 = degrees (0 = 500 us), 500..2500 = pulse us (as the firmware)
+                if v < 0 or 180 < v < 500 or v > 2500:
+                    r('err servo <deg 0..180> | <us 500..2500> | servo off'); return
+                us = 500.0 + v * 2000.0 / 180.0 if v <= 180 else v
                 self.servo0, self.servo1, self.servo_t0 = self.servo_now(), us, self.vt
                 self.servo_T = M.lift_time(self.face_h(self.servo0), self.face_h(us), self.cal)
                 self.servo_done_sent = False
-                r('ok servo %d' % us); return
+                r('ok servo %d (%.1f deg)' % (round(us), (round(us) - 500.0) * 180.0 / 2000.0)); return
             if c == 'mag':
                 if a[0] == 'on':
                     self.mag, self.mag_t_on = 1, self.vt
