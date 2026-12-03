@@ -17,21 +17,21 @@ Status: `printed` / `REPRINT` (model changed since) / `-` (not printed yet).
 | 2 | `post_foot` | 1 | - | | | v2.20 new: the post socket (with the v2.19 gussets) on a flange; 4 M3 x 12 into the carriage |
 | 1 | `y_belt_clamp` | 1 | printed | v2.15+ | 24 Nov | |
 | 1 | `y_belt_spacer` | 1 | printed | v2.15+ | 24 Nov | |
-| 2 | `post_cap` | 1 | - | | | |
-| 2 | `x_motor_mount` | 1 | - | | | |
-| 2 | `x_idler_bracket` | 1 | - | | | v2.18/v2.19 (Egor): clamp wall with 2 M3 + T-nuts on the boom's -y face (no M5 into the boom end), notch for the 255 mm rail. v2.20: 2 insert holes in the end cap's +x face for the camera mount (already printed: drill 4 mm, 6.5 deep, heat-set 2 inserts) |
+| 2 | `post_cap` | 1 | printed | v2.19 | 3 Dec | |
+| 2 | `x_motor_mount` | 1 | printed | v2.19 | 3 Dec | |
+| 2 | `x_idler_bracket` | 1 | **REPRINT** | v2.19 | 3 Dec | v2.18/v2.19 (Egor): clamp wall with 2 M3 + T-nuts on the boom's -y face (no M5 into the boom end), notch for the 255 mm rail. v2.20: 2 insert holes in the end cap's +x face for the camera mount (or keep the old one: drill 4 mm, 6.5 deep, heat-set 2 inserts) |
 | 2 | `camera_mount` | 1 | - | | | v2.20 new: boom camera holder on the X idler end cap; prints standing on its +x end |
-| 2 | `x_idler_slider` | 1 | - | | | |
-| 2 | `wrist_wrist_carriage` | 1 | - | | | |
-| 2 | `wrist_x_belt_riser` | 1 | - | | | changed in v2.17; also the belt grip test |
-| 2 | `wrist_x_belt_clamp` | 1 | - | | | changed in v2.17; also the belt grip test |
-| 3 | `wrist_chain_post` | 1 | - | | | ok to print (Egor: skip coupons D1/F1/E2, 24 Nov) |
-| 3 | `wrist_arm_top` | 1 | - | | | ok to print |
-| 3 | `wrist_arm_bottom` | 1 | - | | | ok to print |
-| 3 | `wrist_end_plate` | 1 | - | | | ok to print |
-| 3 | `wrist_shelf` | 1 | - | | | ok to print |
-| 3 | `wrist_wrist_hub` | 1 | - | | | ok to print |
-| 5 | `y_chain_guide` | 1 | - | | | |
+| 2 | `x_idler_slider` | 1 | printed | v2.19 | 3 Dec | |
+| 2 | `wrist_wrist_carriage` | 1 | printed | v2.19 | 3 Dec | |
+| 2 | `wrist_x_belt_riser` | 1 | printed | v2.19 | 3 Dec | |
+| 2 | `wrist_x_belt_clamp` | 1 | printed | v2.19 | 3 Dec | |
+| 3 | `wrist_chain_post` | 1 | printed | v2.19 | 3 Dec | |
+| 3 | `wrist_arm_top` | 1 | printed | v2.19 | 3 Dec | |
+| 3 | `wrist_arm_bottom` | 1 | printed | v2.19 | 3 Dec | |
+| 3 | `wrist_end_plate` | 1 | printed | v2.19 | 3 Dec | |
+| 3 | `wrist_shelf` | 1 | printed (old) | v2.19 | 3 Dec | v2.20 removed the camera tab and holes (camera moved to the boom). No reprint needed: the old tab is only unused; cut it off if it touches anything |
+| 3 | `wrist_wrist_hub` | 1 | printed | v2.19 | 3 Dec | |
+| 5 | `y_chain_guide` | 1 | printed | v2.19 | 3 Dec | |
 | 5 | `chain_link_x28` | 28 | - | | | v2.21 new: printed cable chain, 14 X + 11 Y + 3 spare. PETG. Print 3 links + 1 of each end first and test the snap and the bend |
 | 5 | `chain_end_fixed_x2` | 2 | - | | | v2.21: fixed end of each chain (boom top, Y chain guide), open top |
 | 5 | `chain_end_moving_x2` | 2 | - | | | v2.21: moving end (chain post, Y carriage); prints floor down |
