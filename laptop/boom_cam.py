@@ -550,9 +550,12 @@ class BoomApp(App):
         ty = self.cal['travel_y']
         n = max(1, math.ceil(ty / step))
         photos = []
+        os.makedirs(os.path.join(self.out, 'scan'), exist_ok=True)
         for ay in np.linspace(0.0, ty, n + 1):
             self.move(bx, ay)
             photos.append(self.photo())
+            cv2.imwrite(os.path.join(self.out, 'scan', 'y%05.1f_raw.jpg' % photos[-1].ay), photos[-1].raw,
+                        [cv2.IMWRITE_JPEG_QUALITY, 92])          # kept for a replay of the scan maths on the laptop
         return photos
 
     def locate(self, photos):
