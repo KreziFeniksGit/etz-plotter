@@ -6,12 +6,12 @@ mag on, ...) go straight to the board, plus:
   look      photo now: dots and marks found, saved to laptop/out/bcam_look.png
   calib     lens + camera motion. Needs the empty sheet (no checkers) on the table and the axes zeroed.
             X goes to bcam_photo_x (136 mm: the wrist out of view), Y sweeps the whole travel (about 15 photos) and the printed grid dots are measured.
-            Then a few photos at X = bcam_photo_x2 (0 mm) learn what the wrist hides there (second mask).
+            Only if bcam_photo_x2 is set in machine_cal.json (off by default): a few photos at that X learn what the
+            wrist hides there (second mask), and scan then sweeps at both X.
   offset    camera to magnet, with motor moves. First: clear the sheet, `mag on` and stick ONE checker on the magnet.
             The plotter puts it down at 4 places, finds each with the camera and picks it up again; at the end it
             leaves it at the last place. Prints the real steps/mm of X and Y and the angle between the axes.
-  scan      two sweeps along Y (X 136, then X 0, so the wrist hides a different part each time and the edges are seen):
-            finds the sheet (where it lies, how it is turned) and every checker / code on it.
+  scan      one sweep along Y at X 136 (two if bcam_photo_x2 is set): finds the sheet (where it lies, how it is turned) and every checker / code on it.
             Pictures: laptop/out/scan_mosaic.png, laptop/out/scan_map.png
   goto Д1   magnet over a cell (or `goto 56 84` = field mm), at carry height: to check by eye
   quit
@@ -186,7 +186,7 @@ class BoomApp(App):
         # the bottom rows of every picture were under it). {X: mask}; the first X's mask is self.mask.
         self.masks = {}
         m2 = cv2.imread(MASK_FILE2, cv2.IMREAD_GRAYSCALE) if os.path.exists(MASK_FILE2) else None
-        if m2 is not None and c.get('bcam_x2') is not None and self.mask is not None and m2.shape == self.mask.shape:
+        if m2 is not None and c.get('bcam_photo_x2') is not None and c.get('bcam_x2') is not None and self.mask is not None and m2.shape == self.mask.shape:
             self.masks = {float(c.get('bcam_x', 0.0)): self.mask, float(c['bcam_x2']): m2 > 127}
         # the motion settings from machine_cal.json, as run.py does: never what the board has saved (4 Dec: the board
         # had X's tuned 143360 steps/s^2 and the held checker flew off at the first move)
