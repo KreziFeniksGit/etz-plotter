@@ -54,6 +54,12 @@ remove the stopper - the block could run off the rail and lose its balls.
    bump: `set homesgcur 45`. Then the same for X (its stop is the orange plastic stopper). `save`.
 3. Then in `machine_cal.json` `"home_at_start": true` again: run.py homes at every Start.
 
+**Y end-stop homing works (4 Dec, Egor):** load normal 206..209, at the stop 0 (trip below 103): a clean signal.
+5 homings, "mm lost" -0.77 / -0.79 / -0.77 / -0.80 (spread 0.03 mm = repeats very well). The ~0.78 mm is not lost
+steps: it is how far the count runs on while the motor already presses on the stop, before 2 low readings trip it
+(~20 ms at 40 mm/s); the same every time, so the zero is the same every time. Real lost steps = the change from ~0.78.
+X: not tried yet.
+
 ## 4. Steps per mm
 1. `home all`, mark the carriage on the profile, `gomm y 200`, measure the real distance D with a ruler.
    [`steps_per_mm_y`] = 80 x 200 / D. Same for X with 120 mm. Expect 80 +- 1.
