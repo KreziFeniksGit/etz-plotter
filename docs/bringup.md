@@ -58,7 +58,14 @@ remove the stopper - the block could run off the rail and lose its balls.
 5 homings, "mm lost" -0.77 / -0.79 / -0.77 / -0.80 (spread 0.03 mm = repeats very well). The ~0.78 mm is not lost
 steps: it is how far the count runs on while the motor already presses on the stop, before 2 low readings trip it
 (~20 ms at 40 mm/s); the same every time, so the zero is the same every time. Real lost steps = the change from ~0.78.
-X: not tried yet.
+**X (4 Dec):** `tune x` read load ~80 (2 Dec: 0), no slip up to the firmware's 16000 steps/s; the acceleration
+readings were noise (lowest 64, 50, 0, 0, 14, 118 as it rose), so the 143360 steps/s^2 it kept is not proven.
+End-stop homing on the orange stopper: load normal ~190, at the stop 32..88 (trip below ~95, a softer drop than Y).
+"mm lost" -1.55 / -1.60 / -1.61 / -0.82 / -0.78: two groups exactly 0.8 mm apart. 0.8 mm = 4 full steps = one
+electrical turn of the motor: a stalled stepper skips in whole electrical turns, so on the stop it skipped 1 or 2.
+The zero itself repeats within ~0.06 mm (the values minus whole 0.8 mm skips); Y's 0.78 is the same single skip.
+So "mm lost" can only show real lost steps in steps other than 0.8 mm: check lost steps with calipers at a fixed
+position instead (`gomm x 5`, measure carriage to frame, fast moves, `gomm x 5`, measure again).
 
 ## 4. Steps per mm
 1. `home all`, mark the carriage on the profile, `gomm y 200`, measure the real distance D with a ruler.
