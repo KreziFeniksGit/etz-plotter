@@ -87,7 +87,8 @@ to the end it expects + 10 mm.
 **`homesgpct 65` (4 Dec, Egor):** 5 x `home y`: normal 204..210, trip below 132..136, at the stop 112..120; mm lost
 -0.38 (first after the change of trip point), then -0.77 / -0.79 / -0.77 (repeats within 0.02 mm). "At the stop" is the
 reading that tripped it, so it always sits just under the line: the trip comes sooner, with less push into the end.
-Still to check: a homing from far away (`gomm y 200`, `home y`: must not trip in mid-travel), and X at 65 %.
+From far away (`crash y 10`, `gomm y 200`, `home y`): -0.82 mm lost = tripped at the real end, pass.
+Still to check: X at 65 %.
 
 ## 4. Steps per mm
 1. `home all`, mark the carriage on the profile, `gomm y 200`, measure the real distance D with a ruler.
