@@ -682,7 +682,7 @@ int stallMove(Axis &a, float mm, uint32_t t0, uint16_t &normal) {
   return 0;
 }
 
-bool homeAxisStall(Axis &a) {
+bool homeAxisStall(Axis &a, bool trusted) {
   int i = axisIndex(a);
   float dir = cfg.homeDir[i] < 0 ? -1.0f : 1.0f;
   uint32_t t0 = millis();
@@ -693,14 +693,17 @@ bool homeAxisStall(Axis &a) {
   // 1. 15 mm away from the end first: the search needs ~12 mm to reach speed and learn the normal load
   int r = stallMove(a, -dir * 15.0f, t0, normal);
   if (r == 0 || r == 1) r = 1;                         // (a bump here = the far end: fine, it is now away from ours)
-  // 2. the search: travel + 20 mm towards the end
-  if (r == 1) r = stallMove(a, dir * (cfg.maxMm[i] - cfg.minMm[i] + 20.0f), t0, normal);
+  // 2. the search: travel + 20 mm towards the end. When the count is trusted, only to the end it expects + 10 mm:
+  // 4 Dec the trip missed once (load at the stop stayed above the trip line) and Y ground on the stop for ~9 s.
+  float search = cfg.maxMm[i] - cfg.minMm[i] + 20.0f;
+  if (trusted) search = min(search, max(10.0f, (toUnits(a, a.mot.position()) - cfg.homeOff[i]) * -dir + 10.0f));
+  if (r == 1) r = stallMove(a, dir * search, t0, normal);
   uint16_t atStall = a.sg;
   a.crash.pct = keepPct;
   if (a.ok) a.drv.setCurrent(a.c->mA);
   if (r != 1) {
     if (r == -3) con.reply("err home %s no load reading (normal %u): end-stop homing cannot work on this driver", a.name, normal);
-    else if (r == 0) con.reply("err home %s ran the whole travel without feeling the end (raise homesgpct?)", a.name);
+    else if (r == 0) con.reply("err home %s ran %.0f mm without feeling the end (raise homesgpct?)", a.name, search);
     else con.reply("err home %s %s", a.name, r == -2 ? "stopped" : "timeout");
     return false;
   }
@@ -717,7 +720,7 @@ bool homeAxis(Axis &a) {
   bool trusted = a.homed && !a.lost;
   if (cfg.homeSg[i] >= 0.5f) {
     a.homed = false;
-    if (!homeAxisStall(a)) return false;
+    if (!homeAxisStall(a, trusted)) return false;
     float was = toUnits(a, a.mot.position());          // what the old count says the end is
     a.mot.setPosition(toSteps(a, cfg.homeOff[i]));
     float dir = cfg.homeDir[i] < 0 ? -1.0f : 1.0f;
@@ -936,6 +939,16 @@ void listProfile(const char *name) { if (strcmp(name, "crashlog")) Serial.printf
 // "speed 3200" = all motors, "speed x 3200" = only X; same shape for accel, jerk, crash
 bool perAxisSetting(const char *what) {
   Axis *one = findAxis(con.word(1));
+  if (con.words() < (one ? 3 : 2)) {        // no value: only show (4 Dec: a bare "speed" set every motor to 50)
+    for (auto &a : axes) {
+      if (one && one != &a) continue;
+      Cfg::Ax &c = *a.c;
+      long val = !strcmp(what, "speed") ? c.spd : !strcmp(what, "accel") ? c.acc : !strcmp(what, "jerk") ? c.jerk : c.crashPct;
+      Serial.printf("  [%s] %s %ld\r\n", a.name, what, val);
+    }
+    con.reply("ok %s (%s <value> = all, %s x <value> = one)", what, what, what);
+    return true;
+  }
   long v = con.argInt(one ? 2 : 1);
   for (auto &a : axes) {
     if (one && one != &a) continue;
