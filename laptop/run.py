@@ -40,16 +40,22 @@ class BoomCamera:
     afterwards self.transform holds the sheet as the camera measured it from every grid dot (field -> machine, with
     the real scale and X-Y angle from `offset`), so run.py does not fit a rigid map to the 3 marks.
     Needs calib + offset done in boom_cam.py first. NOT RUN ON THE PLOTTER YET."""
-    def __init__(self, link, index=0, cal=None, log=print):
+    def __init__(self, link, index=0, cal=None, log=print, cap=None, out=None, mask=None):
+        """cap / out / mask: the simulated camera (boom_sim.py), its picture folder and wrist mask; None = the real ones"""
         import cv2
         import boom_cam as B
         self.cal = cal or M.load_cal()
-        cap = cv2.VideoCapture(index, cv2.CAP_DSHOW)
-        cap.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*'MJPG'))
-        cap.set(cv2.CAP_PROP_FRAME_WIDTH, 1920); cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 1080)
+        if cap is None:
+            cap = cv2.VideoCapture(index, cv2.CAP_DSHOW)
+            cap.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*'MJPG'))
+            cap.set(cv2.CAP_PROP_FRAME_WIDTH, 1920); cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 1080)
         if not cap.isOpened():
             raise RunAborted('camera %d not found' % index)
         self.app = B.BoomApp(link, cap, self.cal, log=lambda t: log('info', t.strip()))
+        if out is not None:
+            self.app.out, self.app.cal_save = out, False
+        if mask is not None:
+            self.app.mask = mask
         if self.app.A is None or not self.app.tab or self.app.mask is None:
             raise RunAborted('boom camera: run calib and offset in boom_cam.py first')
         self.transform = None
@@ -450,7 +456,8 @@ def _twin_run(setup, number, params, sheet=(0.0, 0.0, 0.0), speed=25.0, fault=No
     lines = []
     for l in before:
         link.send(l)
-    r = Runner(link, camera(tw), cal=cal, log=lambda k, t: lines.append((k, t)), speed=speed, verify=verify)
+    cam = camera(tw, link) if getattr(camera, 'wants_link', False) else camera(tw)
+    r = Runner(link, cam, cal=cal, log=lambda k, t: lines.append((k, t)), speed=speed, verify=verify)
     time.sleep(0.4)
     r.arm(number, params)
     th = threading.Thread(target=r.run, daemon=True); th.start()

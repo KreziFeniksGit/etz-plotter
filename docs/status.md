@@ -102,7 +102,9 @@ The whole device is modelled in FreeCAD (Python scripts), checked and exported:
 0. Build order: `docs/print_test_order.md` (coupons, then Y, X, wrist, electronics, chains, full test).
    Printed so far: `docs/print_log.md` (24 Nov: feet, Y beam risers, Y motor mount, Y idler bracket, Y carriage).
 1. Tolerance coupons: done and in the model (A, B, C, D2, E1, F2, F3 on 16 Oct; A2 on 21 Oct; `wrist/wrist_module.py` section 1). Still listed as not tested in `tolerance/README.md`: D1 (684ZZ press seat), F1 (servo), G (panel holes), E2 (pancake boss). Egor, 24 Nov: skip them and print the wrist parts with the model values (risk: a tight bearing seat, servo window or pilot means a reprint of that part).
-2. Calipers on the parts marked VERIFY: 17HS4023S (body 23, shaft 20..24 - the hub takes up to 23, thread depth 4.5, connector side), V-slot section and Soberizavod bracket hole position, MG996R (sizes came from a third-party model: tab holes 48.4, tab-to-cover 7.7, spline offset 9.6, horn seat depth), horn hole thread, magnet thread depth, chain link pitch and end link, corner bracket hole position, MGN12 rail hole pitch/counterbore, NEMA11 thread depth.
+2. **Done (Egor, 4 Dec): the VERIFY sizes are right** (MG996R tab holes "perfect", the pancake motor, rail, horn and
+   magnet threads, V-slot, brackets: "same with everything else"). Still open: the NK25/11 magnet's own size (the CAD
+   still has the P20/15) and the boom camera lens height over the sheet (`bcam_h` 187, ruler).
 3. Egor checks which parts the school has (parts checklist artifact); BOM may change.
 4. **Open (30 Nov): camera placement.** DF-1901A chosen and modelled on the wrist shelf (v2.16). No datasheet exists
    (searched 30 Nov): HFOV ~72 deg is an estimate, measure it on the camera stand (lens at a known height over a ruler).
@@ -132,8 +134,21 @@ The whole device is modelled in FreeCAD (Python scripts), checked and exported:
    Also 2 Dec: firmware homing on the end stop without switches (`set xhomesg 1`, StallGuard load drop; only
    compiled), every homing reports steps lost since the last one; boom_cam waits until the picture stops shaking
    (frame difference) instead of a fixed 0.4 s (tested on a shaken real photo).
+   **4 Dec, without the plotter: stack heights + a simulated camera.** `boom_cam` scan: photos close enough that
+   every checker is seen whole twice; from how its top shifts between photos (the lens moves with Y) it solves the
+   stack height and true position (stereo; the top of a 5-stack looks up to ~15 mm off). Seen from one place only
+   (the corner by the far Y end next to the wrist shelf): height from how big the top looks (less sure, logged).
+   Needs `bcam_h` (lens height, ruler). Also fixed: `offset` measured the dropped checker's top (5 mm up) as if on the
+   table (up to ~3 mm error); `offset` saved machine_cal.json even in a test; the sheet search gave up when the first
+   mark photo's dots lay in one row. `laptop/boom_sim.py`: a simulated boom camera (pinhole + lens distortion + tilt,
+   3D stacks, the wrist shelf from the CAD) drives calib -> offset -> scan -> run.py on the twin. `--test`: lens k1
+   measured exactly, point under the lens 0.5 mm, offset map 1.1 mm, 12 / 12 stacks (1..5 high) found with the right
+   height and colour within 0.2 mm, full runs (Д1 -> Д5; top of a 3-stack Б2 -> Г6) done. The simulated pictures are
+   clean: real light, blur and the checkers' side colour (VERIFY, drawn grey) will be worse. The scan now takes about
+   10 photos instead of 6 (`bcam_stereo` false = the old spacing, flat checkers only).
 5. Organisers: is a self-designed PCB with plug-in TMC2209 allowed; V pin of connectors A and B.
-6. PCB v1.0 routed (`pcb/`): before ordering, Egor sends photos of the ESP32 board, TMC2209, Mini560 Pro, BSS138 module, motor plugs; fix pinouts, re-route, order from JLCPCB.
+6. Boards: the JLCPCB board (PCB v1.0) is not used; the 3 split single-sided boards (`pcb/split_boards.md`) are
+   made at home (Egor, 4 Dec: "we already have pcbs"). No new boards: fixes with add-on modules and wires only.
 7. Not modelled: magnet leads (loose coil, they turn with the wrist). VERIFY which side the 17HS4023S connector is on (modelled on +x) and where the servo lead leaves its case.
 8. Firmware v3 (24 Oct, `firmware/`): no outside libraries - own `Tmc2209` (UART), `StepGen` (timer-interrupt steps
    with acceleration) and `Console` libraries; same command protocol as v2, so the laptop dashboard is unchanged. Compiled,

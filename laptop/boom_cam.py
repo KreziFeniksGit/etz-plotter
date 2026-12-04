@@ -17,9 +17,12 @@ calib and offset are saved in laptop/machine_cal.json (bcam_*): once, again if t
 Run:   laptop\\.venv\\Scripts\\python laptop\\boom_cam.py COM5 [camera number, default 0]
        laptop\\.venv\\Scripts\\python laptop\\boom_cam.py --test      (checks the picture part on a real photo)
 Close the PlatformIO serial monitor first: only one program can use the port.
-Not yet: stack heights (the top of a stack looks shifted away from the camera's centre, up to ~15 mm for 5 high at the
-picture edge: positions of stacks are not corrected), checker angles. Only the picture part is tested (on a real
-photo); calib / offset / scan have NOT run on the plotter yet.
+Stack heights (4 Dec): the top of a stack looks shifted away from the point under the lens (up to ~15 mm for 5 high
+at the picture edge), and the shift changes as the camera moves along Y. The scan takes the photos close enough that
+every checker is seen whole in 2+ photos, and solves its height and true position from the shift (stereo): no extra
+sensor. Needs the lens height over the sheet (bcam_h, VERIFY with a ruler; 5 % wrong -> ~1 mm at a 5-stack).
+Not yet: checker angles. Only the picture part is tested on a real photo; calib / offset / scan run end to end on the
+simulated camera (boom_sim.py --test), NOT on the plotter yet.
 """
 import math, os, queue, sys, threading, time
 import numpy as np
@@ -36,6 +39,10 @@ OUT = os.path.join(HERE, 'out')
 H_TABLE = M.CHECKER_H            # magnet face height that puts a held checker on the table
 MIN_DOTS = 6                     # a photo with fewer indexed dots uses the camera model instead of its own dots
 MASK_FILE = os.path.join(HERE, 'bcam_mask.png')   # picture pixels the wrist hides (black), from calib
+DISC_R = 16.0                    # mm: a checker counts as seen whole when this circle round it is clear (a 5-stack top
+                                 # looks 15 % bigger than 26 mm)
+LINK_MM = 12.0                   # two photos' sightings of one stack agree within this (after the 1-level correction)
+BASE_MIN = 15.0                  # mm the lens must move between two sightings to tell the height
 BAD_EVENTS =('CRASH', 'HOT ', 'battery stop', 'no answer', 'q stopped', 'watchdog')   # -> stop everything, abort
 
 
@@ -167,7 +174,9 @@ class BoomApp(App):
         self.yref = c.get('bcam_yref', 0.0)
         self.A = np.array(c['bcam_A'], float).reshape(2, 3) if c.get('bcam_A') else None   # calib sheet -> axis mm
         self.abort = None                  # bad event text: everything stopped, the command is aborted
-        self.cal_save = True               # False: a test replay, nothing is written
+        self.cal_save = True               # False: a test replay / simulation, machine_cal.json and the mask are not written
+        self.out = OUT                     # picture folder (a test uses its own, so the real calib photos stay)
+        self.levels = []                   # stack height of each self.found (from the stereo)
         m = cv2.imread(MASK_FILE, cv2.IMREAD_GRAYSCALE) if os.path.exists(MASK_FILE) else None
         self.mask = m > 127 if m is not None else None                                     # True = not hidden by the wrist
 
@@ -322,7 +331,7 @@ class BoomApp(App):
         out = G.draw(p.img, p.dots, p.known)
         if self.mask is not None:
             out[~self.mask] = (out[~self.mask] * 0.4).astype(np.uint8)          # hidden by the wrist: darkened
-        os.makedirs(OUT, exist_ok=True); cv2.imwrite(os.path.join(OUT, 'bcam_look.png'), out)
+        os.makedirs(self.out, exist_ok=True); cv2.imwrite(os.path.join(self.out, 'bcam_look.png'), out)
         self.log('picture: laptop/out/bcam_look.png')
 
     def calib(self):
@@ -346,12 +355,12 @@ class BoomApp(App):
         if max(ys) < ty - 15.0:
             ys.append(ty)
         shots = []
-        os.makedirs(os.path.join(OUT, 'calib'), exist_ok=True)
+        os.makedirs(os.path.join(self.out, 'calib'), exist_ok=True)
         for ay in sorted(set(round(float(a), 1) for a in ys)):
             self.move(bx, ay)
             p = self.photo()
             shots.append(p)
-            cv2.imwrite(os.path.join(OUT, 'calib', 'y%03d_raw.jpg' % round(p.ay)), p.raw, [cv2.IMWRITE_JPEG_QUALITY, 92])
+            cv2.imwrite(os.path.join(self.out, 'calib', 'y%03d_raw.jpg' % round(p.ay)), p.raw, [cv2.IMWRITE_JPEG_QUALITY, 92])
         self.calib_from(shots, bx)
         self.move(bx, ym)
 
@@ -359,7 +368,8 @@ class BoomApp(App):
         """the calib maths on a list of photos (also used to replay saved photos: --replay)"""
         ef = index_sweep(shots, self.ef, self.log)
         for p in shots:
-            cv2.imwrite(os.path.join(OUT, 'calib', 'y%03d.jpg' % round(p.ay)), cv2.resize(G.draw(p.img, p.dots, p.known), (960, 540)))
+            os.makedirs(os.path.join(self.out, 'calib'), exist_ok=True)
+            cv2.imwrite(os.path.join(self.out, 'calib', 'y%03d.jpg' % round(p.ay)), cv2.resize(G.draw(p.img, p.dots, p.known), (960, 540)))
         views = [p for p in shots if p.H is not None]
         if len(views) < 3:
             raise RuntimeError('too few good photos (%d): is the sheet empty and lit?' % len(views))
@@ -473,8 +483,11 @@ class BoomApp(App):
                     continue
                 self.move(bx, ay + d)
                 p = self.photo()
-                q = self.find_disc(p, self.Hcal(p.ay))             # the calib sheet has not moved
+                Hq = self.Hcal(p.ay)                               # the calib sheet has not moved
+                q = self.find_disc(p, Hq)
                 if q is not None:
+                    C, hc = self.nadir(Hq)                         # its top is 5 mm up: seen shifted away from C
+                    q = tuple(np.asarray(q) - (np.asarray(q) - C) * M.CHECKER_H / hc)
                     seen, dy = q, d; break
             if seen is None:
                 raise RuntimeError('the dropped checker was not found (drop %d at X %.0f Y %.0f). It is still there: '
@@ -492,8 +505,9 @@ class BoomApp(App):
         cy = A[:, :2] @ self.ef                                    # camera motion per Y mm, in axis mm (~ (0, 1))
         self.A = A
         self.cal.update(bcam_A=[float(x) for x in A.flatten()])
-        M.save_cal(self.cal)
-        self.log('offset: the 4 drops fit within %.2f mm (rms %.2f) (saved)' % (emax, erms))
+        if self.cal_save:                                         # (a simulation must not overwrite the real calib)
+            M.save_cal(self.cal)
+        self.log('offset: the 4 drops fit within %.2f mm (rms %.2f)%s' % (emax, erms, ' (saved)' if self.cal_save else ''))
         self.log('  X: 1 mm commanded = %.3f mm real -> real X steps/mm %.2f (set %.2f)' % (sx, self.cal['steps_per_mm_x'] / sx,
                                                                                            self.cal['steps_per_mm_x']))
         self.log('  Y: 1 mm commanded = %.3f mm real -> real Y steps/mm %.2f (set %.2f)' % (sy, self.cal['steps_per_mm_y'] / sy,
@@ -503,13 +517,21 @@ class BoomApp(App):
         self.log('  the checker was left at the last drop place')
 
     def sweep(self):
-        """photos along the whole Y travel, spaced by 3/4 of the clear band"""
+        """photos along the whole Y travel. Stereo (bcam_stereo, default): spaced so that every checker is seen whole
+        in 2+ photos (half the clear band less a checker); otherwise 3/4 of the clear band (fewer photos, flat only)"""
         if self.A is None or self.K is None or not self.tab or self.mask is None:
             raise RuntimeError('run calib and offset first')
         bx = self.cal.get('bcam_x', 0.0)
         w, h = self.cal['bcam_size']
         a = apply(self.Gk(self.yref), [(w / 2, self.band[0]), (w / 2, self.band[1])])
-        step = max(10.0, 0.75 * abs(a[1, 1] - a[0, 1]))
+        band = abs(a[1, 1] - a[0, 1])
+        if self.cal.get('bcam_stereo', True):
+            # the wrist hides more rows on one side: the band where it is narrowest (10 % of the columns are worse)
+            clear = self.mask[:, w // 8:7 * w // 8].sum(axis=0)
+            narrow = band * float(np.percentile(clear, 10)) / max(1.0, self.band[1] - self.band[0] + 1)
+            step = max(10.0, (narrow - 2 * DISC_R) / 2.2)
+        else:
+            step = max(10.0, 0.75 * band)
         ty = self.cal['travel_y']
         n = max(1, math.ceil(ty / step))
         photos = []
@@ -520,14 +542,13 @@ class BoomApp(App):
 
     def locate(self, photos):
         """match every photo's dots to the grid and fit field -> axis (where the sheet lies)"""
-        first = [p for p in photos if p.Hm is not None]
-        if first:
-            p = first[0]
+        for p in [p for p in photos if p.Hm is not None]:           # a photo with a field mark: where the sheet is
             p.index()
             f, px = p.pairs()
             ok = self.clear(px)
-            if ok.sum() >= 3:
+            if ok.sum() >= 3 and np.linalg.matrix_rank(np.c_[f[ok], np.ones(ok.sum())], tol=1.0) == 3:   # not all in one row
                 self.Tfa, _, _ = fit_affine(f[ok], apply(self.Gk(p.ay), px[ok]))
+                break
         if self.Tfa is None:
             raise RuntimeError('no field mark seen and the sheet position is unknown: is the sheet under the camera?')
         Fm, Ax = [], []
@@ -548,15 +569,107 @@ class BoomApp(App):
         self.log('sheet: %d dots, fit within %.2f mm (rms %.2f); field X axis at %.2f deg to machine X; cell А0 at axis (%.1f, %.1f)' % (
             len(Fm), emax, erms, turn, *(L @ F.cell_centre(0, 1) + self.Tfa[:, 2])))
 
+    def nadir(self, Hpf):
+        """field point straight under the lens (mm) and the lens height over the sheet, for one photo (Hpf: lens-
+        corrected px -> field mm). From the homography and the lens: one camera height cannot tell the focal length
+        from the distance, so the focal length is scaled until the height is bcam_h (measured with a ruler); the tilt
+        (so the point under the lens) comes from the homography itself."""
+        hc = float(self.cal.get('bcam_h', M.DEFAULTS['bcam_h']))
+        K = self.K.copy()
+        Hfp = np.linalg.inv(Hpf)
+        for _ in range(4):
+            B = np.linalg.inv(K) @ Hfp
+            lam = 2.0 / (np.linalg.norm(B[:, 0]) + np.linalg.norm(B[:, 1]))
+            if B[2, 2] < 0:
+                lam = -lam                               # the sheet is in front of the lens
+            r1, r2, t = lam * B[:, 0], lam * B[:, 1], lam * B[:, 2]
+            U, _, Vt = np.linalg.svd(np.column_stack([r1, r2, np.cross(r1, r2)]))
+            C = -(U @ Vt).T @ t
+            K[0, 0] *= hc / abs(C[2]); K[1, 1] = K[0, 0]
+        return C[:2], abs(C[2])
+
+    def stacks3d(self, photos, Hs):
+        """every checker seen whole, matched across photos, -> [(X, Y, colour, levels, views, fit mm)] in field mm.
+        A top at height z is seen at A = P + (A - C) z / hc (C = point under the lens, hc = lens height): with 2+
+        photos from different C, P and z come out of a least-squares fit (linear in P and z)."""
+        dets = []                                        # (photo, colour, apparent field xy, C, hc)
+        for i, (p, Hpf) in enumerate(zip(photos, Hs)):
+            C, hc = self.nadir(Hpf)
+            self.v.H = Hpf
+            for col, X, Y, cell in self.v.checkers(p.img):
+                u, vv = self.v.to_image([(X, Y)])[0]
+                r = DISC_R * self.px_mm(Hpf, np.array([[u, vv]]))
+                if self.clear([(u, vv)], r)[0]:
+                    dets.append((i, col, np.array([X, Y], float), C, hc))
+                elif os.environ.get('BCAM_DEBUG'):
+                    self.log('  p%d %s (%.0f, %.0f) at px (%.0f, %.0f) not clear' % (i, col, X, Y, u, vv))
+        flat = [d[2] - (d[2] - d[3]) * M.CHECKER_H / d[4] for d in dets]     # as if 1 high
+        groups = []
+        for j in range(len(dets)):
+            best = None
+            for g in groups:
+                if dets[g[0]][1] != dets[j][1] or any(dets[k][0] == dets[j][0] for k in g):
+                    continue
+                d = np.linalg.norm(np.mean([flat[k] for k in g], axis=0) - flat[j])
+                if d < LINK_MM and (best is None or d < best[0]):
+                    best = (d, g)
+            if best:
+                best[1].append(j)
+            else:
+                groups.append([j])
+        out = []
+        if os.environ.get('BCAM_DEBUG'):
+            for g in groups:
+                self.log('  group %s: %s' % (dets[g[0]][1], ' '.join('p%d(%.0f,%.0f)' % (dets[k][0], *dets[k][2]) for k in g)))
+        for g in groups:
+            A = np.array([dets[k][2] for k in g]); C = np.array([dets[k][3] for k in g]); hc = np.array([dets[k][4] for k in g])
+            base = max((np.linalg.norm(a - b) for a in C for b in C), default=0.0)
+            if base >= BASE_MIN:
+                rows, rhs = [], []
+                for a, c, h in zip(A, C, hc):
+                    rows += [[1, 0, (a[0] - c[0]) / h], [0, 1, (a[1] - c[1]) / h]]; rhs += [a[0], a[1]]
+                z = float(np.linalg.lstsq(np.array(rows), np.array(rhs), rcond=None)[0][2])
+                levels = int(min(5, max(1, round(z / M.CHECKER_H))))
+            else:                                         # seen from one place only: from how big the top looks
+                k = g[0]
+                levels = self.size_levels(photos[dets[k][0]], Hs[dets[k][0]], dets[k][2], hc[0])
+            P = A - (A - C) * (levels * M.CHECKER_H / hc)[:, None]
+            Pm = P.mean(axis=0)
+            fit = float(np.hypot(*(P - Pm).T).max()) if len(P) > 1 else 0.0
+            out.append((float(Pm[0]), float(Pm[1]), dets[g[0]][1], levels, len(g) if base >= BASE_MIN else 1, fit))
+        return out
+
+    def size_levels(self, p, Hpf, A, hc):
+        """stack height from one photo: the top at height z looks hc / (hc - z) times bigger than 26 mm on the sheet
+        (5 high: +15 %). Less sure than the stereo (lighting, a blurred edge); 1 if the disc touches another."""
+        self.v.H = Hpf
+        top, T = self.v.topdown(p.img)
+        hsv = cv2.cvtColor(top, cv2.COLOR_BGR2HSV)
+        m = cv2.inRange(hsv, (0, 80, 60), (180, 255, 255))
+        m = cv2.morphologyEx(m, cv2.MORPH_OPEN, np.ones((5, 5), np.uint8))      # the thin red grid lines go
+        dist = cv2.distanceTransform(m, cv2.DIST_L2, 5)                 # largest circle inside the top: works
+        u, v = (T @ np.array([A[0], A[1], 1.0]))[:2]                     # even when it touches a neighbour
+        r = int(0.25 * 26.0 * T[0, 0])
+        win = dist[max(0, int(v) - r):int(v) + r + 1, max(0, int(u) - r):int(u) + r + 1]
+        if win.size == 0 or win.max() < 0.3 * 13.0 * T[0, 0]:
+            return 1
+        d = 2.0 * (float(win.max()) + 0.5) / T[0, 0]                     # mm on the sheet (+0.5 px: the edge pixel)
+        z = hc * (1.0 - 26.0 / d)
+        if os.environ.get('BCAM_DEBUG'):
+            self.log('  size: %.1f mm across -> z %.1f' % (d, z))
+        return int(min(5, max(1, round(z / M.CHECKER_H))))
+
     def scan(self):
         t0 = time.time()
         photos = self.sweep()
         self.locate(photos)
+        Hs = []
         mosaic = best = Tv = None
         codes = []
         Tinv = np.linalg.inv(h3(self.Tfa))
         for p in photos:
             Hpf = p.H if p.H is not None else Tinv @ self.Gk(p.ay)                 # own dots, else the model
+            Hs.append(Hpf)
             self.v.H = Hpf
             codes += [(t, X, Y, cell) for t, X, Y, cell, _ in self.v.qrcodes(p.img)]
             corners, ids, _ = self.v.det.detectMarkers(p.img)
@@ -577,7 +690,20 @@ class BoomApp(App):
             mosaic[take] = top[take]; best[take] = wtop[take]
         self.mosaic = mosaic
         self.v.H = np.linalg.inv(Tv)
-        self.found = [(X, Y, col, cell) for col, X, Y, cell in self.v.checkers(mosaic)]
+        flat = [(X, Y, col, cell) for col, X, Y, cell in self.v.checkers(mosaic)]
+        st = self.stacks3d(photos, Hs)
+        self.found, self.levels = [], []
+        for X, Y, col, levels, views, fit in st:
+            self.found.append((X, Y, col, F.cell_of(X, Y))); self.levels.append(levels)
+            if views < 2:
+                self.log('  %s stack at (%.0f, %.0f) seen from one place only: height %d from its size (less sure)' % (
+                    col, X, Y, levels))
+            elif fit > 3.0:
+                self.log('  %s stack at (%.0f, %.0f): its photos agree only within %.1f mm (height %d?)' % (col, X, Y, fit, levels))
+        for X, Y, col, cell in flat:                     # in the mosaic but never seen whole in one photo
+            if all(math.dist((X, Y), f[:2]) > 15.0 for f in self.found):
+                self.found.append((X, Y, col, cell)); self.levels.append(1)
+                self.log('  %s checker at (%.0f, %.0f) never seen whole in one photo: height 1 assumed' % (col, X, Y))
         self.codes = merge_codes(codes)
         blind, r = [], int(13 * 2.5)
         for cell in F.all_cells():
@@ -590,14 +716,15 @@ class BoomApp(App):
         self.log('scan done in %.1f s (%d photos): %d checkers, %d codes' % (time.time() - t0, len(photos), len(self.found), len(self.codes)))
         if blind:
             self.log('NOT SEEN (outside the camera sweep): %s' % ' '.join(blind))
-        for X, Y, col, cell in sorted(self.found, key=lambda t: t[3] or (99, 99)):
+        for (X, Y, col, cell), n in sorted(zip(self.found, self.levels), key=lambda t: t[0][3] or (99, 99)):
             ax, ay = self.Tfa[:, :2] @ (X, Y) + self.Tfa[:, 2]
-            self.log('  %-3s %-8s field (%.1f, %.1f) mm, axis (%.1f, %.1f)' % (F.cell_name(cell) if cell else '-', col, X, Y, ax, ay))
+            self.log('  %-3s %-8s x%d  field (%.1f, %.1f) mm, axis (%.1f, %.1f)' % (F.cell_name(cell) if cell else '-', col, n,
+                                                                                 X, Y, ax, ay))
         for t, X, Y, cell in self.codes:
             self.log('  %-3s code %r' % (F.cell_name(cell) if cell else '-', t))
-        os.makedirs(OUT, exist_ok=True)
-        cv2.imwrite(os.path.join(OUT, 'scan_mosaic.png'), mosaic)
-        cv2.imwrite(os.path.join(OUT, 'scan_map.png'), draw_map(self.found, self.codes))
+        os.makedirs(self.out, exist_ok=True)
+        cv2.imwrite(os.path.join(self.out, 'scan_mosaic.png'), mosaic)
+        cv2.imwrite(os.path.join(self.out, 'scan_map.png'), draw_map(self.found, self.codes))
         self.log('pictures: laptop/out/scan_mosaic.png, laptop/out/scan_map.png')
 
     def goto(self, args):
@@ -616,11 +743,11 @@ class BoomApp(App):
                  '' if (bx, by) == (ax, ay) else ' - OUT OF REACH, stopped at (%.1f, %.1f)' % (bx, by)))
 
     def tops(self):
-        """for run.py: [(mx, my, colour, tag, levels, angle)] in machine mm (levels unknown from above: 1)"""
+        """for run.py: [(mx, my, colour, tag, levels, angle)] in machine mm (levels from the stereo, see stacks3d)"""
         out = []
-        for X, Y, col, cell in self.found:
+        for (X, Y, col, cell), n in zip(self.found, self.levels or [1] * len(self.found)):
             ax, ay = self.Tfa[:, :2] @ (X, Y) + self.Tfa[:, 2]
-            out.append((*M.axis_to_magnet(ax, ay, self.cal), col, '', 1, 0.0))
+            out.append((*M.axis_to_magnet(ax, ay, self.cal), col, '', n, 0.0))
         return out
 
     def command(self, line):
