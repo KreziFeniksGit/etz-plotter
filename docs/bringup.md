@@ -83,7 +83,11 @@ Advice: `crash y 10`, `save`. (Bare `speed` / `accel` used to SET every motor to
 **Homing missed the end once (4 Dec):** `home y` from 5 mm ran on without tripping and the motor ground on the idler
 end for ~9 s until Egor cut the motor power. The load at the stop had been 60..84 against a trip line of 89..100 in
 the homings before (0..2 in the first ones): too thin a margin. Firmware (flashed): a trusted axis now searches only
-to the end it expects + 10 mm. Still to do: find a safe `homesgpct` (try 65, watch the stop values; Egor present).
+to the end it expects + 10 mm.
+**`homesgpct 65` (4 Dec, Egor):** 5 x `home y`: normal 204..210, trip below 132..136, at the stop 112..120; mm lost
+-0.38 (first after the change of trip point), then -0.77 / -0.79 / -0.77 (repeats within 0.02 mm). "At the stop" is the
+reading that tripped it, so it always sits just under the line: the trip comes sooner, with less push into the end.
+Still to check: a homing from far away (`gomm y 200`, `home y`: must not trip in mid-travel), and X at 65 %.
 
 ## 4. Steps per mm
 1. `home all`, mark the carriage on the profile, `gomm y 200`, measure the real distance D with a ruler.
