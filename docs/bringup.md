@@ -174,6 +174,8 @@ less than the magnet's capture radius. If X picks miss: a per-axis trip % (X 50,
   If the misses are frequent, check the UART wire / 1k resistor and the ground between the boards.
   Flashed: scans run through. One sweep at X 136 found white А0, black Е0 / Е8, green А7 (edges included, heights 1),
   so the second sweep is now off by default (set `bcam_photo_x2`, e.g. 0, in machine_cal.json to turn it back on).
+  The first 4-5 scan photos (Y 0..~85) saw only the table: the scan now starts one step before the first Y where
+  calib saw the sheet's dots (Y 130 in Egor's calib). If the sheet is laid much lower than at calib, rerun calib.
 - First photo (2 Dec): the whole field width in one picture (~8 px/mm), the wrist hides the bottom third; lens
   correction from the grid dots brings the worst dot from 1.5 to 0.33 mm. Mark 27 has only ~13 mm spare at the
   picture edge (a sheet pushed 5 mm and turned 3 deg may lose it; the dots still locate the sheet).

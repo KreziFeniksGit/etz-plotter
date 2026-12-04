@@ -598,10 +598,13 @@ class BoomApp(App):
         else:
             step = max(10.0, 0.75 * band)
         ty = self.cal['travel_y']
-        n = max(1, math.ceil(ty / step))
+        # start one step before the first Y where calib saw the sheet's dots: lower photos show only the table
+        # (4 Dec, Egor: the first 4-5 moves scanned nothing). One step of margin covers a sheet laid ~25 mm off.
+        y0 = min(max(0.0, self.tab[0][0] - step), ty)
+        n = max(1, math.ceil((ty - y0) / step))
         photos = []
         os.makedirs(os.path.join(self.out, 'scan'), exist_ok=True)
-        ys = list(np.linspace(0.0, ty, n + 1))
+        ys = list(np.linspace(y0, ty, n + 1))
         xs = sorted(self.masks, key=lambda x: abs(x - bx)) if self.masks else [bx]     # the calib X first
         for k, x in enumerate(xs):
             for ay in (ys if k % 2 == 0 else ys[::-1]):          # back the other way: no run to the start
