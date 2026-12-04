@@ -2,6 +2,7 @@
 Vision: camera image -> field coordinates (mm) -> checkers with colour and cell, QR codes with text and cell.
 Own algorithms on top of OpenCV primitives (allowed by the rules): ArUco detection, homography, HSV thresholds, contours.
 """
+import math
 import numpy as np
 import cv2
 import field as F
@@ -9,7 +10,12 @@ import field as F
 PX_MM = 2.5                       # resolution of the straightened view (2.5 px/mm: a 26 mm checker = 65 px, plenty)
 CHECKER_D = 26.0                  # checker diameter, mm (rules)
 SAT_MIN, VAL_MIN = 80, 60         # "coloured" = saturated and not dark (screens / prints differ: tune here)
-HUE = [('red', 0, 9), ('yellow', 18, 38), ('green', 39, 88), ('blue', 89, 130), ('magenta', 131, 166), ('red', 167, 180)]
+# green up to 95: Egor's green checker is teal, hue 84 on the boom camera (4 Dec), some pixels went past the old 88
+HUE = [('red', 0, 9), ('yellow', 18, 38), ('green', 39, 95), ('blue', 96, 130), ('magenta', 131, 166), ('red', 167, 180)]
+# black and white checkers ("others possible" in the rules; Egor has both). Boom camera 4 Dec: black V 33..45, paper
+# V ~145, an empty cell's printed dot V 55..62, a white checker V ~154 over the dot.
+DARK_V = 90                       # black checker: darker than this over a whole 26 mm disc (the 6 mm dots are too small)
+WHITE_DOT = 0.8                   # white checker: the cell's dot looks at least this bright (x the paper round it)
 
 class Vision:
     def __init__(self):
@@ -53,34 +59,57 @@ class Vision:
 
     # ------------------------------------------------------------ checkers
     def checkers(self, img):
-        """[(colour, x_mm, y_mm, cell)] of coloured discs about 26 mm across.
-        Checkers in neighbouring cells are only 2 mm apart and merge in the mask, so centres are found as the peaks of
-        the distance transform (the middle of each disc is the point furthest from its edge), not as whole blobs."""
+        """[(colour, x_mm, y_mm, cell)] of checkers about 26 mm across: coloured, black (a dark disc) and white (on a
+        cell centre only: found because it hides the printed dot)."""
         top, T = self.topdown(img)
         hsv = cv2.cvtColor(top, cv2.COLOR_BGR2HSV)
-        mask = cv2.inRange(hsv, (0, SAT_MIN, VAL_MIN), (180, 255, 255))
-        mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, np.ones((5, 5), np.uint8))
+        Ti = np.linalg.inv(T)
         R = CHECKER_D / 2 * PX_MM
-        dist = cv2.distanceTransform(mask, cv2.DIST_L2, 5)
-        peaks = (dist >= 0.65 * R) & (dist == cv2.dilate(dist, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (int(1.2 * R),) * 2)))
-        ys, xs = np.nonzero(peaks)
-        centres = []
-        for x, y in sorted(zip(xs, ys), key=lambda p: -dist[p[1], p[0]]):      # strongest first, drop near-duplicates
-            if all((x - a) ** 2 + (y - b) ** 2 > (1.2 * R) ** 2 for a, b in centres):
-                centres.append((x, y))
+        mask = cv2.inRange(hsv, (0, SAT_MIN, VAL_MIN), (180, 255, 255))
         out = []
         r = int(0.6 * R)
         yy, xx = np.mgrid[-r:r + 1, -r:r + 1]
         inside = xx ** 2 + yy ** 2 <= r * r
-        for cx, cy in centres:
+        for cx, cy in _discs(mask, R):
             x0, y0 = int(cx) - r, int(cy) - r
             if x0 < 0 or y0 < 0 or x0 + 2 * r + 1 > mask.shape[1] or y0 + 2 * r + 1 > mask.shape[0]:
                 continue                                       # disc cut by the edge of the view: skip
             sl = (slice(y0, y0 + 2 * r + 1), slice(x0, x0 + 2 * r + 1))
             h = hsv[..., 0][sl][inside & (mask[sl] > 0)]
             colour = classify_hue(h)
-            fx, fy = (np.linalg.inv(T) @ np.array([cx, cy, 1.0]))[:2]
+            fx, fy = (Ti @ np.array([cx, cy, 1.0]))[:2]
             out.append((colour, float(fx), float(fy), F.cell_of(fx, fy)))
+        # black: a dark disc inside the cell area (outside it the table edge, cables and the unseen part are dark too;
+        # V 0 = not seen in this view)
+        c = F.CELL
+        area = np.zeros(mask.shape, np.uint8)
+        a0 = (T @ np.array([-c * 0.5, c * (F.ROWS + 0.5), 1.0]))[:2]; a1 = (T @ np.array([c * (F.COLS - 0.5), c * 0.5, 1.0]))[:2]
+        cv2.rectangle(area, tuple(int(round(v)) for v in a0), tuple(int(round(v)) for v in a1), 255, -1)
+        dark = cv2.inRange(hsv, (0, 0, 8), (180, 255, DARK_V)) & area
+        for cx, cy in _discs(dark, R):
+            fx, fy = (Ti @ np.array([cx, cy, 1.0]))[:2]
+            if all(math.dist((fx, fy), o[1:3]) > 15.0 for o in out):
+                out.append(('black', float(fx), float(fy), F.cell_of(fx, fy)))
+        # white: hard to tell from the paper, but it hides the cell's printed dot. Only checkers on a cell centre.
+        v = hsv[..., 2].astype(np.float32)
+        rd, r1, r2 = int(2.0 * PX_MM), int(5.0 * PX_MM), int(10.0 * PX_MM)
+        yy, xx = np.mgrid[-r2:r2 + 1, -r2:r2 + 1]
+        rr = np.hypot(xx, yy)
+        for cell in F.field_cells():                          # (the buffer places have no printed dot)
+            X, Y = F.cell_centre(*cell)
+            if any(math.dist((X, Y), o[1:3]) < 15.0 for o in out):
+                continue
+            u, w = (T @ np.array([X, Y, 1.0]))[:2]
+            u, w = int(round(u)), int(round(w))
+            if u - r2 < 0 or w - r2 < 0 or u + r2 >= v.shape[1] or w + r2 >= v.shape[0]:
+                continue
+            pv, ps = v[w - r2:w + r2 + 1, u - r2:u + r2 + 1], hsv[..., 1][w - r2:w + r2 + 1, u - r2:u + r2 + 1]
+            ring = (rr >= r1) & (rr <= r2)
+            if (pv[rr <= r2] < 8).any():
+                continue                                       # partly not seen
+            paper = float(np.median(pv[ring]))
+            if paper > 100 and float(np.median(ps[ring])) < 50 and float(np.median(pv[rr <= rd])) > WHITE_DOT * paper:
+                out.append(('white', float(X), float(Y), cell))
         return sorted(out, key=lambda t: (t[3] or (99, 99)))
 
     # ------------------------------------------------------------ QR codes
@@ -128,6 +157,19 @@ class Vision:
                     corners = self.to_image([(fx - h + q[0] / s, fy + h - q[1] / s) for q in p.reshape(4, 2)])
                     out.append((t, fx, fy, (col, row), corners))
         return out
+
+def _discs(mask, R):
+    """centres (view px) of discs of radius R in a mask. Checkers in neighbouring cells are only 2 mm apart and merge
+    in the mask, so centres are the peaks of the distance transform (the middle of each disc is furthest from its edge)."""
+    mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, np.ones((5, 5), np.uint8))
+    dist = cv2.distanceTransform(mask, cv2.DIST_L2, 5)
+    peaks = (dist >= 0.65 * R) & (dist == cv2.dilate(dist, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (int(1.2 * R),) * 2)))
+    ys, xs = np.nonzero(peaks)
+    centres = []
+    for x, y in sorted(zip(xs, ys), key=lambda p: -dist[p[1], p[0]]):      # strongest first, drop near-duplicates
+        if all((x - a) ** 2 + (y - b) ** 2 > (1.2 * R) ** 2 for a, b in centres):
+            centres.append((x, y))
+    return centres
 
 def classify_hue(h):
     """hue values of one blob (OpenCV 0..180) -> colour name; red wraps around 0/180, so it is counted from both ends"""

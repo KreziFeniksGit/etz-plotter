@@ -623,7 +623,9 @@ class BoomApp(App):
         for j in range(len(dets)):
             best = None
             for g in groups:
-                if dets[g[0]][1] != dets[j][1] or any(dets[k][0] == dets[j][0] for k in g):
+                # any colour: one checker can read differently between photos (4 Dec: Egor's teal green as green and
+                # blue), and two checkers cannot be this close; the group takes the colour most photos saw
+                if any(dets[k][0] == dets[j][0] for k in g):
                     continue
                 d = np.linalg.norm(np.mean([flat[k] for k in g], axis=0) - flat[j])
                 if d < LINK_MM and (best is None or d < best[0]):
@@ -651,7 +653,8 @@ class BoomApp(App):
             P = A - (A - C) * (levels * M.CHECKER_H / hc)[:, None]
             Pm = P.mean(axis=0)
             fit = float(np.hypot(*(P - Pm).T).max()) if len(P) > 1 else 0.0
-            out.append((float(Pm[0]), float(Pm[1]), dets[g[0]][1], levels, len(g) if base >= BASE_MIN else 1, fit))
+            cols = [dets[k][1] for k in g]
+            out.append((float(Pm[0]), float(Pm[1]), max(set(cols), key=cols.count), levels, len(g) if base >= BASE_MIN else 1, fit))
         return out
 
     def size_levels(self, p, Hpf, A, hc):
@@ -914,6 +917,14 @@ def self_test():
           t is not None and wob[k_still - 2] < 2.5 and k_still >= 4)
     A, emax, _ = fit_affine([(0, 0), (10, 0), (0, 10), (10, 10)], [(5, 5), (5, 15), (-5, 5), (-5, 15)])
     check('affine fit (a 90 deg turn exactly)', emax < 1e-9)
+    # Egor's real scan, 4 Dec: black E0 and E8, white V3, teal green A6 (the green was read twice, black / white missed)
+    import vision as VN
+    vv = VN.Vision(); x0, y0, x1, y1 = F.VIEW; s = VN.PX_MM
+    vv.H = np.linalg.inv(np.array([[s, 0, -x0 * s], [0, -s, y1 * s], [0, 0, 1]]))
+    got = sorted((c, cell) for c, X, Y, cell in vv.checkers(cv2.imread(os.path.join(HERE, 'test_data', 'mosaic_bw_4dec.png'))))
+    want = sorted([('black', F.parse_cell('Е0')), ('black', F.parse_cell('Е8')), ('white', F.parse_cell('В3')), ('green', F.parse_cell('А6'))])
+    check('real scan: black E0 E8, white V3, green A6, nothing else (%s)' % ' '.join('%s %s' % (c, F.cell_name(k, latin=True)) for c, k in got),
+          got == want)
     print('boom_cam self-test:', 'PASS' if ok else 'FAIL')
     return ok
 

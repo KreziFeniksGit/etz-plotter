@@ -29,7 +29,8 @@ ROW_LAT = 'ABVGDE'                     # transliteration (OpenCV fonts have no C
 BAND = 6.0                             # black bands left and top
 VIEW = (-24.0, -16.0, 270.0, 196.0)    # field area shown in the straightened view (x0, y0, x1, y1)
 COLOURS = ('red', 'green', 'blue', 'yellow', 'magenta')
-BGR = {'red': (40, 40, 220), 'green': (60, 170, 40), 'blue': (200, 90, 20), 'yellow': (30, 210, 240), 'magenta': (190, 40, 200)}
+BGR = {'red': (40, 40, 220), 'green': (60, 170, 40), 'blue': (200, 90, 20), 'yellow': (30, 210, 240), 'magenta': (190, 40, 200),
+       'black': (35, 35, 35), 'white': (235, 235, 235)}   # black / white: Egor's own checkers (vision finds them too, 4 Dec)
 SERVICE_AREA = (8.0, -16.0, 216.0, 9.0)   # under the field between the marks (x0, y0, x1, y1): never place a checker here
 PLACE_TOL = 10.0                       # ETZ 2.4: placed if the centre is within 10 mm of the cell centre
 
