@@ -801,8 +801,8 @@ const Param PARAMS[] = {
   {"homeslow", &cfg.homeSlow, 0.2f, 20, "homing touch speed, mm/s"},
   {"homeback", &cfg.homeBack, 0.5f, 20, "homing back-off, mm"},
   {"hometime", &cfg.homeTimeS, 2, 120, "homing timeout per axis, s"},
-  {"servomin", &cfg.servoMin, 500, 2500, "servo pulse lowest allowed, us"},
-  {"servomax", &cfg.servoMax, 500, 2500, "servo pulse highest allowed, us"},
+  {"servomin", &cfg.servoMin, 500, 2500, "servo pulse lowest allowed, us (or give 0..180 deg)"},
+  {"servomax", &cfg.servoMax, 500, 2500, "servo pulse highest allowed, us (or give 0..180 deg)"},
   {"servoslew", &cfg.servoSlew, 50, 20000, "servo speed limit, us per s"},
   {"maghold", &cfg.magHold, 0, 100, "magnet hold power, %"},
   {"magkick", &cfg.magKickMs, 0, 2000, "magnet full power at switch-on, ms"},
@@ -830,11 +830,20 @@ void setCmd() {
       if (anyMoving()) { con.reply("err stop the motors first"); return; }
       AX.homed = AY.homed = false;                 // positions in mm change meaning: home again
     }
-    float v = constrain(con.argFloat(2), p.lo, p.hi);
+    float v = con.argFloat(2);
+    bool servoLim = p.v == &cfg.servoMin || p.v == &cfg.servoMax;
+    if (servoLim) {                                // like the servo command: 0..180 = degrees, 500..2500 = us
+      if (v < 0.0f || (v > 180.0f && v < 500.0f) || v > 2500.0f) {
+        con.reply("err set %s <deg 0..180> | <us 500..2500>", p.name); return;
+      }
+      if (v <= 180.0f) v = 500.0f + v * (2000.0f / 180.0f);
+    }
+    v = constrain(v, p.lo, p.hi);
     if (p.v == &cfg.homeDir[0] || p.v == &cfg.homeDir[1]) v = v < 0 ? -1.0f : 1.0f;
     if (p.v == &cfg.homeSg[0] || p.v == &cfg.homeSg[1]) v = v >= 0.5f ? 1.0f : 0.0f;
     *p.v = v;
-    con.reply("ok set %s %g", p.name, v);
+    if (servoLim) con.reply("ok set %s %g (%.1f deg)", p.name, v, (v - 500.0f) * 180.0f / 2000.0f);
+    else con.reply("ok set %s %g", p.name, v);
     return;
   }
   con.reply("err set: no setting %s (set alone lists them)", con.word(1));
