@@ -98,6 +98,7 @@ struct Axis {
   bool lost = false;       // position not trusted any more (crash, driver off by hand): home before real work
   bool homed = false;      // found its home switch since the position was last lost: soft limits apply
   bool otpwSeen = false;
+  uint8_t misses = 0;      // status reads in a row with no answer (one bad read on the shared wire is not "off")
   uint32_t lastActive = 0, drvStatus = 0, lastLoad = 0;
   uint16_t sg = 0;
   Axis(const char *n, uint8_t a, uint8_t step, uint8_t dir)
@@ -235,12 +236,16 @@ void printMem() {
 // The drivers lose their settings when the drive power goes off (battery, stop button) and wake up on their
 // defaults. So when a driver starts answering again, or says it was reset (GSTAT bit 0), it is set up again.
 void readTelemetry(Axis &a) {
+  // One missed read is a glitch on the shared UART wire (seen on 4 Dec: "no answer" then "answered" 0.3 s later,
+  // and the laptop aborted the scan). Only 3 misses in a row (about 1 s) count as "drive power off".
   bool was = a.ok;
-  a.ok = a.drv.version() == 0x21;
-  if (!a.ok) {
-    if (was) event("driver %s: no answer (drive power off?)", a.name);
+  if (a.drv.version() != 0x21) {
+    if (a.misses < 255) a.misses++;
+    if (was && a.misses >= 3) { a.ok = false; event("driver %s: no answer (drive power off?)", a.name); }
     return;
   }
+  a.misses = 0;
+  a.ok = true;
   uint32_t gstat = 0;
   if (!was || (a.drv.readReg(Tmc2209::GSTAT, gstat) && (gstat & 1))) {
     bool on = a.drv.enabled();

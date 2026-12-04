@@ -168,6 +168,10 @@ less than the magnet's capture radius. If X picks miss: a per-axis trip % (X 50,
   own dot fit is used only if it agrees with the calib model within 5 mm; stacks found off the sheet are dropped.
   Passed on the simulated camera (12/12 stacks within 0.21 mm), NOT run on the plotter yet. Stack heights about 2x
   too high on the first real scan: most likely the lens height `bcam_h` = 187 mm (a guess): measure it with a ruler.
+  **"driver x/y: no answer" aborts (4 Dec):** each was followed by "answered, configured" a moment later: one failed
+  status read on the shared UART wire, not drive power off, but the laptop aborted the scan. Firmware: a driver counts
+  as off only after 3 failed reads in a row (~1 s). Compiled only; flash it and watch whether scans still abort.
+  If the misses are frequent, check the UART wire / 1k resistor and the ground between the boards.
 - First photo (2 Dec): the whole field width in one picture (~8 px/mm), the wrist hides the bottom third; lens
   correction from the grid dots brings the worst dot from 1.5 to 0.33 mm. Mark 27 has only ~13 mm spare at the
   picture edge (a sheet pushed 5 mm and turned 3 deg may lose it; the dots still locate the sheet).
