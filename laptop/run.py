@@ -40,8 +40,9 @@ class BoomCamera:
     afterwards self.transform holds the sheet as the camera measured it from every grid dot (field -> machine, with
     the real scale and X-Y angle from `offset`), so run.py does not fit a rigid map to the 3 marks.
     Needs calib + offset done in boom_cam.py first. NOT RUN ON THE PLOTTER YET."""
-    def __init__(self, link, index=0, cal=None, log=print, cap=None, out=None, mask=None):
-        """cap / out / mask: the simulated camera (boom_sim.py), its picture folder and wrist mask; None = the real ones"""
+    def __init__(self, link, index=0, cal=None, log=print, cap=None, out=None, mask=None, masks=None):
+        """cap / out / mask / masks: the simulated camera (boom_sim.py), its picture folder and wrist masks (first X,
+        {X: mask} for both sweeps); None = the real ones"""
         import cv2
         import boom_cam as B
         self.cal = cal or M.load_cal()
@@ -56,6 +57,7 @@ class BoomCamera:
             self.app.out, self.app.cal_save = out, False
         if mask is not None:
             self.app.mask = mask
+            self.app.masks = dict(masks or {})
         if self.app.A is None or not self.app.tab or self.app.mask is None:
             raise RunAborted('boom camera: run calib and offset in boom_cam.py first')
         self.transform = None

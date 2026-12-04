@@ -46,7 +46,8 @@ DEFAULTS = {
     'h_clear': 2.0,                    # extra height when approaching a stack top
     'capture_r': 6.0,                  # magnet catches a checker whose centre is within this (VERIFY with the real magnet)
     'bcam_h': 187.0,                   # boom camera lens height over the sheet, mm (CAD v2.20; VERIFY with a ruler)
-    'bcam_photo_x': 136.0,             # boom_cam: X (axis mm) for every photo; 136 = 11000 steps, the wrist out of view (Egor 4 Dec)
+    'bcam_photo_x2': 0.0,              # boom_cam: a second scan sweep with X here sees what the wrist hides at bcam_photo_x
+    'bcam_photo_x': 136.0,            # boom_cam: X (axis mm) for every photo; 136 = 11000 steps, the wrist out of view (Egor 4 Dec)
     'bcam_stereo': True,              # boom_cam scan: photos close enough to measure stack heights (more photos)
     'home_at_start': True,             # run.py: `home all` after Start. False = no switches yet: X / Y must be zeroed by hand
 }

@@ -162,13 +162,14 @@ def self_test():
     cal = {k: v for k, v in cal.items() if not k.startswith('bcam_') or k in M.DEFAULTS}   # fresh: no saved camera calib
     cal['bcam_h'] = LENS[2]                                                  # as if measured with a ruler
     cal['bcam_photo_x'] = 0.0             # the simulated wrist box is not checked against the real one: keep X 0 here
+    cal['bcam_photo_x2'] = 120.0          # and the second sweep: the wrist box moves 120 mm across the picture
     cal.update(home_pxb=287.0, home_pyc=40.0, travel_x=165.0, travel_y=336.0)
     tw.cal.update(cal)
     cam = BoomSimCamera(tw)
     app = B.BoomApp(link, cam, cal, log=(lambda t: print('    | ' + t.strip()) if 'event' not in t and 'ok ' not in t
                                          else None) if '-v' in sys.argv else (lambda t: None), speed=4.0)
     app.cal_save, app.out = False, out
-    app.mask = None
+    app.mask, app.masks = None, {}
     stop = [False]
     def frames():
         while not stop[0]:
@@ -241,7 +242,8 @@ def self_test():
               perr and max(perr) < 2.5)
         check('scan: stack heights right %d / %d, top colours right %d / %d' % (lv_ok, len(truth), col_ok, len(truth)),
               lv_ok == len(truth) and col_ok == len(truth))
-        sim_cal, sim_mask = dict(app.cal), app.mask
+        sim_cal, sim_mask, sim_masks = dict(app.cal), app.mask, dict(app.masks)
+        check('two X sweeps: a mask for each X (%s)' % ', '.join('%.0f' % x for x in sorted(app.masks)), len(app.masks) == 2)
     finally:
         stop[0] = True
         time.sleep(0.1)
@@ -252,7 +254,7 @@ def self_test():
         wants_link = True                       # run._twin_run passes the link too
         def __init__(self, twin, link):
             twin.cal.update(sim_cal)
-            super().__init__(link, cal=dict(sim_cal), cap=BoomSimCamera(twin), out=out, mask=sim_mask)
+            super().__init__(link, cal=dict(sim_cal), cap=BoomSimCamera(twin), out=out, mask=sim_mask, masks=sim_masks)
     for name, number, setup, params, check_fn in _run_cases():
         r, tw2, lines, vt = R._twin_run(setup, number, params, sheet=(3.0, -2.0, 2.0), speed=4.0, camera=SimBoom,
                                         cal=dict(sim_cal), verify=True, before=('zero x', 'zero y'))

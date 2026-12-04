@@ -162,6 +162,12 @@ less than the magnet's capture radius. If X picks miss: a per-axis trip % (X 50,
   **False crashes (2 Dec):** `CRASH x: load 0 (normal 0)` twice, each right after "idle x: driver back on": X's load
   reading stayed 0 through the move, so 0 counted as a crash. Firmware: no trip while the learnt normal is under 20.
   Open: why X reads 0 (StallGuard needs StealthChop and a speed above its threshold; check `status` / `reg x`).
+  **Scan at the field edges (4 Dec):** the wrist (yellow plate, grey blur) moves with X and hid the edge cells at
+  X 136. The scan now makes two Y sweeps: X 136 (`bcam_photo_x`), then X 0 (`bcam_photo_x2`), and each photo uses the
+  wrist mask for its own X. Calib learns the second mask from a few extra photos at X 0 (rerun `calib` once). A photo's
+  own dot fit is used only if it agrees with the calib model within 5 mm; stacks found off the sheet are dropped.
+  Passed on the simulated camera (12/12 stacks within 0.21 mm), NOT run on the plotter yet. Stack heights about 2x
+  too high on the first real scan: most likely the lens height `bcam_h` = 187 mm (a guess): measure it with a ruler.
 - First photo (2 Dec): the whole field width in one picture (~8 px/mm), the wrist hides the bottom third; lens
   correction from the grid dots brings the worst dot from 1.5 to 0.33 mm. Mark 27 has only ~13 mm spare at the
   picture edge (a sheet pushed 5 mm and turned 3 deg may lose it; the dots still locate the sheet).

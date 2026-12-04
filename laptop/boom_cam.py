@@ -6,10 +6,12 @@ mag on, ...) go straight to the board, plus:
   look      photo now: dots and marks found, saved to laptop/out/bcam_look.png
   calib     lens + camera motion. Needs the empty sheet (no checkers) on the table and the axes zeroed.
             X goes to bcam_photo_x (136 mm: the wrist out of view), Y sweeps the whole travel (about 15 photos) and the printed grid dots are measured.
+            Then a few photos at X = bcam_photo_x2 (0 mm) learn what the wrist hides there (second mask).
   offset    camera to magnet, with motor moves. First: clear the sheet, `mag on` and stick ONE checker on the magnet.
             The plotter puts it down at 4 places, finds each with the camera and picks it up again; at the end it
             leaves it at the last place. Prints the real steps/mm of X and Y and the angle between the axes.
-  scan      one sweep along Y: finds the sheet (where it lies, how it is turned) and every checker / code on it.
+  scan      two sweeps along Y (X 136, then X 0, so the wrist hides a different part each time and the edges are seen):
+            finds the sheet (where it lies, how it is turned) and every checker / code on it.
             Pictures: laptop/out/scan_mosaic.png, laptop/out/scan_map.png
   goto Д1   magnet over a cell (or `goto 56 84` = field mm), at carry height: to check by eye
   quit
@@ -39,6 +41,7 @@ OUT = os.path.join(HERE, 'out')
 H_TABLE = M.CHECKER_H            # magnet face height that puts a held checker on the table
 MIN_DOTS = 6                     # a photo with fewer indexed dots uses the camera model instead of its own dots
 MASK_FILE = os.path.join(HERE, 'bcam_mask.png')   # picture pixels the wrist hides (black), from calib
+MASK_FILE2 = os.path.join(HERE, 'bcam_mask_x2.png')   # the same with X at bcam_photo_x2 (second scan sweep)
 DISC_R = 16.0                    # mm: a checker counts as seen whole when this circle round it is clear (a 5-stack top
                                  # looks 15 % bigger than 26 mm)
 LINK_MM = 12.0                   # two photos' sightings of one stack agree within this (after the 1-level correction)
@@ -87,8 +90,8 @@ def fit_affine(src, dst):
 
 class Photo:
     """one picture and what was measured in it. Pixels are lens-corrected once the lens is known."""
-    def __init__(self, img, ay, app):
-        self.ay, self.raw = ay, img
+    def __init__(self, img, ay, app, ax=None):
+        self.ay, self.ax, self.raw = ay, ax, img          # ax: X when taken (the wrist hides a different part at each X)
         K, dist = app.lens()
         self.img = cv2.undistort(img, K, dist, None, K)
         self.raw_dots = G.find_dots(img)
@@ -179,6 +182,12 @@ class BoomApp(App):
         self.levels = []                   # stack height of each self.found (from the stereo)
         m = cv2.imread(MASK_FILE, cv2.IMREAD_GRAYSCALE) if os.path.exists(MASK_FILE) else None
         self.mask = m > 127 if m is not None else None                                     # True = not hidden by the wrist
+        # a second sweep with X at the other end sees what the wrist hides in the first (4 Dec: the buffer column and
+        # the bottom rows of every picture were under it). {X: mask}; the first X's mask is self.mask.
+        self.masks = {}
+        m2 = cv2.imread(MASK_FILE2, cv2.IMREAD_GRAYSCALE) if os.path.exists(MASK_FILE2) else None
+        if m2 is not None and c.get('bcam_x2') is not None and self.mask is not None and m2.shape == self.mask.shape:
+            self.masks = {float(c.get('bcam_x', 0.0)): self.mask, float(c['bcam_x2']): m2 > 127}
         # the motion settings from machine_cal.json, as run.py does: never what the board has saved (4 Dec: the board
         # had X's tuned 143360 steps/s^2 and the held checker flew off at the first move)
         for line in ('speed x %d' % c['speed_x'], 'speed y %d' % c['speed_y'], 'accel x %d' % c['accel_x'],
@@ -281,7 +290,7 @@ class BoomApp(App):
 
     def photo(self):
         ax, ay = self.axis()
-        p = Photo(self.grab(), ay, self)
+        p = Photo(self.grab(), ay, self, ax)
         self.check()
         return p
 
@@ -312,16 +321,25 @@ class BoomApp(App):
         """px -> axis mm for a photo taken at Y = ay"""
         return h3(self.A) @ self.Hcal(ay)
 
-    def clear(self, p, r=0.0):
-        """points (px) not hidden by the wrist (with r: the whole circle of radius r px round them)"""
+    def mask_for(self, ax):
+        """the wrist mask of a photo taken at X = ax (the first X's when there is no other)"""
+        if ax is not None and self.masks:
+            x = min(self.masks, key=lambda k: abs(k - ax))
+            if abs(x - ax) < 2.0:
+                return self.masks[x]
+        return self.mask
+
+    def clear(self, p, r=0.0, ax=None):
+        """points (px) not hidden by the wrist (with r: the whole circle of radius r px round them); ax: the photo's X"""
         p = np.atleast_2d(np.asarray(p, float))
-        h, w = self.mask.shape
+        mask = self.mask_for(ax)
+        h, w = mask.shape
         ok = np.ones(len(p), bool)
         for dx, dy in [(0, 0)] + ([(r, 0), (-r, 0), (0, r), (0, -r), (.7 * r, .7 * r), (-.7 * r, .7 * r), (.7 * r, -.7 * r), (-.7 * r, -.7 * r)] if r else []):
             u = np.round(p[:, 0] + dx).astype(int); v = np.round(p[:, 1] + dy).astype(int)
             inside = (u >= 0) & (u < w) & (v >= 0) & (v < h)
             ok &= inside
-            ok[inside] &= self.mask[v[inside], u[inside]]
+            ok[inside] &= mask[v[inside], u[inside]]
         return ok
 
     # ------------------------------------------------------------ commands
@@ -370,7 +388,52 @@ class BoomApp(App):
             shots.append(p)
             cv2.imwrite(os.path.join(self.out, 'calib', 'y%03d_raw.jpg' % round(p.ay)), p.raw, [cv2.IMWRITE_JPEG_QUALITY, 92])
         self.calib_from(shots, bx)
+        self.calib_x2(sorted(set(round(float(a), 1) for a in ys)), bx)
         self.move(bx, ym)
+
+    def still_mask(self, shots):
+        """what the wrist hides in photos taken at one X: it rides with the camera, so it stands still in every photo
+        while the sheet slides past. Still AND coloured or dark (white table / paper that never changes stays usable).
+        -> picture-size bool array, True = clear"""
+        h, w = shots[0].raw.shape[:2]
+        stack = np.float32([cv2.resize(cv2.cvtColor(cv2.undistort(q.raw, self.K, self.dist, None, self.K), cv2.COLOR_BGR2GRAY),
+                                       (w // 4, h // 4)) for q in shots])
+        hsv = cv2.cvtColor(cv2.resize(cv2.undistort(shots[0].raw, self.K, self.dist, None, self.K), (w // 4, h // 4)),
+                           cv2.COLOR_BGR2HSV)
+        still = (stack.std(axis=0) < 10.0) & ((hsv[..., 1] > 60) | (hsv[..., 2] < 120))
+        m = cv2.morphologyEx(still.astype(np.uint8) * 255, cv2.MORPH_OPEN, np.ones((5, 5), np.uint8))
+        n, lab, stats, _ = cv2.connectedComponentsWithStats(m)
+        hide = np.zeros_like(m)
+        for i in range(1, n):
+            x, y, bw, bh, area = stats[i]
+            if area > 0.005 * m.size and (x == 0 or y == 0 or x + bw >= m.shape[1] or y + bh >= m.shape[0]):
+                hide[lab == i] = 255                                 # big and at the picture edge = the wrist
+        hide = cv2.dilate(hide, np.ones((9, 9), np.uint8))           # + ~2 mm round it
+        return cv2.resize(hide, (w, h), interpolation=cv2.INTER_NEAREST) == 0
+
+    def calib_x2(self, ys, bx):
+        """the second X (bcam_photo_x2): a few photos along Y there, only to find what the wrist hides at that X"""
+        x2 = self.cal.get('bcam_photo_x2')
+        if x2 is None:
+            return
+        x2 = min(max(float(x2), 0.0), self.cal['travel_x'])
+        if abs(x2 - bx) < 20.0:
+            return
+        shots = []
+        for ay in ys[::2]:
+            self.move(x2, ay)
+            shots.append(self.photo())
+        m2 = self.still_mask(shots)
+        self.masks = {float(bx): self.mask, x2: m2}
+        self.cal['bcam_x2'] = x2
+        if self.cal_save:
+            cv2.imwrite(MASK_FILE2, (m2 * 255).astype(np.uint8))
+            M.save_cal(self.cal)
+        both = (~self.mask & ~m2).mean()
+        self.log('  second X %.0f: the wrist hides %.0f %% there (mask: laptop/bcam_mask_x2.png); scan sweeps both X' % (
+            x2, 100.0 * (1.0 - m2.mean())))
+        if both > 0.02:
+            self.log('  (%.0f %% of the picture is hidden at both X: the same place in every photo)' % (100.0 * both))
 
     def calib_from(self, shots, bx):
         """the calib maths on a list of photos (also used to replay saved photos: --replay)"""
@@ -413,22 +476,9 @@ class BoomApp(App):
         if len(tab) < 2:
             raise RuntimeError('too few good photos for the camera model (pictures: laptop/out/calib/)')
         tab.sort(key=lambda t: t[0])
-        # 5. what the wrist hides: it rides with the camera, so it stands still in every photo while the sheet slides
-        #    past. Still AND coloured or dark (white table / paper that never changes stays usable).
-        stack = np.float32([cv2.resize(cv2.cvtColor(cv2.undistort(q.raw, self.K, self.dist, None, self.K), cv2.COLOR_BGR2GRAY),
-                                       (w // 4, h // 4)) for q in shots])
-        hsv = cv2.cvtColor(cv2.resize(cv2.undistort(shots[0].raw, self.K, self.dist, None, self.K), (w // 4, h // 4)),
-                           cv2.COLOR_BGR2HSV)
-        still = (stack.std(axis=0) < 10.0) & ((hsv[..., 1] > 60) | (hsv[..., 2] < 120))
-        m = cv2.morphologyEx(still.astype(np.uint8) * 255, cv2.MORPH_OPEN, np.ones((5, 5), np.uint8))
-        n, lab, stats, _ = cv2.connectedComponentsWithStats(m)
-        hide = np.zeros_like(m)
-        for i in range(1, n):
-            x, y, bw, bh, area = stats[i]
-            if area > 0.005 * m.size and (x == 0 or y == 0 or x + bw >= m.shape[1] or y + bh >= m.shape[0]):
-                hide[lab == i] = 255                                 # big and at the picture edge = the wrist
-        hide = cv2.dilate(hide, np.ones((9, 9), np.uint8))           # + ~2 mm round it
-        self.mask = cv2.resize(hide, (w, h), interpolation=cv2.INTER_NEAREST) == 0      # True = clear
+        # 5. what the wrist hides at this X
+        self.mask = self.still_mask(shots)
+        self.masks = {}                                              # (a second X's mask is made again by calib)
         if self.cal_save:
             cv2.imwrite(MASK_FILE, (self.mask * 255).astype(np.uint8))
         rows = self.mask[:, w // 4:3 * w // 4].mean(axis=1) > 0.5
@@ -436,7 +486,7 @@ class BoomApp(App):
         self.band = [float(v.min()), float(v.max())]
         self.tab, self.ef, self.yref, self.A = tab, ef, yref, None
         c = self.cal
-        for k in ('bcam_G', 'bcam_e', 'bcam_Hf', 'bcam_A'):           # older / now invalid (the sheet may have moved)
+        for k in ('bcam_G', 'bcam_e', 'bcam_Hf', 'bcam_A', 'bcam_x2'):   # older / now invalid (the sheet may have moved)
             c.pop(k, None)
         c.update(bcam_K=[round(float(x), 4) for x in self.K.flatten()], bcam_dist=[round(float(x), 6) for x in self.dist.ravel()],
                  bcam_band=self.band, bcam_size=[w, h], bcam_x=bx,
@@ -551,11 +601,14 @@ class BoomApp(App):
         n = max(1, math.ceil(ty / step))
         photos = []
         os.makedirs(os.path.join(self.out, 'scan'), exist_ok=True)
-        for ay in np.linspace(0.0, ty, n + 1):
-            self.move(bx, ay)
-            photos.append(self.photo())
-            cv2.imwrite(os.path.join(self.out, 'scan', 'y%05.1f_raw.jpg' % photos[-1].ay), photos[-1].raw,
-                        [cv2.IMWRITE_JPEG_QUALITY, 92])          # kept for a replay of the scan maths on the laptop
+        ys = list(np.linspace(0.0, ty, n + 1))
+        xs = sorted(self.masks, key=lambda x: abs(x - bx)) if self.masks else [bx]     # the calib X first
+        for k, x in enumerate(xs):
+            for ay in (ys if k % 2 == 0 else ys[::-1]):          # back the other way: no run to the start
+                self.move(x, ay)
+                photos.append(self.photo())
+                cv2.imwrite(os.path.join(self.out, 'scan', 'x%03.0f_y%05.1f_raw.jpg' % (x, photos[-1].ay)), photos[-1].raw,
+                            [cv2.IMWRITE_JPEG_QUALITY, 92])      # kept for a replay of the scan maths on the laptop
         return photos
 
     def locate(self, photos):
@@ -563,7 +616,7 @@ class BoomApp(App):
         for p in [p for p in photos if p.Hm is not None]:           # a photo with a field mark: where the sheet is
             p.index()
             f, px = p.pairs()
-            ok = self.clear(px)
+            ok = self.clear(px, ax=p.ax)
             if ok.sum() >= 3 and np.linalg.matrix_rank(np.c_[f[ok], np.ones(ok.sum())], tol=1.0) == 3:   # not all in one row
                 self.Tfa, _, _ = fit_affine(f[ok], apply(self.Gk(p.ay), px[ok]))
                 break
@@ -578,7 +631,7 @@ class BoomApp(App):
                 p.index(guess, seed)                    # (a photo with a mark in view uses the mark)
             f, px = p.pairs()
             if len(f):
-                ok = self.clear(px)
+                ok = self.clear(px, ax=p.ax)
                 Fm.append(f[ok]); Ax.append(apply(self.Gk(p.ay), px[ok]))
         Fm, Ax = np.vstack(Fm), np.vstack(Ax)
         self.Tfa, emax, erms = fit_affine(Fm, Ax)
@@ -617,7 +670,7 @@ class BoomApp(App):
             for col, X, Y, cell in self.v.checkers(p.img):
                 u, vv = self.v.to_image([(X, Y)])[0]
                 r = DISC_R * self.px_mm(Hpf, np.array([[u, vv]]))
-                if self.clear([(u, vv)], r)[0]:
+                if self.clear([(u, vv)], r, ax=p.ax)[0]:
                     dets.append((i, col, np.array([X, Y], float), C, hc))
                 elif os.environ.get('BCAM_DEBUG'):
                     self.log('  p%d %s (%.0f, %.0f) at px (%.0f, %.0f) not clear' % (i, col, X, Y, u, vv))
@@ -688,8 +741,17 @@ class BoomApp(App):
         mosaic = best = Tv = None
         codes = []
         Tinv = np.linalg.inv(h3(self.Tfa))
+        w, h = self.cal['bcam_size']
+        probe = np.array([[w / 2, (self.band[0] + self.band[1]) / 2], [w / 4, self.band[0]], [3 * w / 4, self.band[1]]])
         for p in photos:
-            Hpf = p.H if p.H is not None else Tinv @ self.Gk(p.ay)                 # own dots, else the model
+            Hpf = Tinv @ self.Gk(p.ay)                                          # the model...
+            f, px = p.pairs()
+            ok = self.clear(px, ax=p.ax) if len(px) else np.zeros(0, bool)
+            if ok.sum() >= MIN_DOTS and len({tuple(c) for c in f[ok][:, :1]}) > 1 and len({tuple(c) for c in f[ok][:, 1:]}) > 1:
+                Ho, _ = cv2.findHomography(px[ok], f[ok])                       # ...or the photo's own clear dots,
+                if Ho is not None and np.hypot(*(apply(Ho, probe) - apply(Hpf, probe)).T).max() < 5.0:
+                    Hpf = Ho                                                    # when they agree with the model
+                    # (4 Dec, simulated second sweep: dots on the wrist gave one photo a wild fit -> fake checkers)
             Hs.append(Hpf)
             self.v.H = Hpf
             codes += [(t, X, Y, cell) for t, X, Y, cell, _ in self.v.qrcodes(p.img)]
@@ -701,7 +763,7 @@ class BoomApp(App):
                         codes.append(('aruco %d' % int(i), float(X), float(Y), F.cell_of(X, Y)))
             top, Tv = self.v.topdown(p.img)
             # weight: distance from the picture edge or the wrist (pixels nearer the middle of the clear part win)
-            m = self.mask.astype(np.uint8)
+            m = self.mask_for(p.ax).astype(np.uint8)
             m[0, :] = m[-1, :] = 0; m[:, 0] = m[:, -1] = 0
             wimg = cv2.distanceTransform(m, cv2.DIST_L2, 3).astype(np.float32)
             wtop = cv2.warpPerspective(wimg, Tv @ Hpf, (top.shape[1], top.shape[0]))
@@ -714,7 +776,11 @@ class BoomApp(App):
         flat = [(X, Y, col, cell) for col, X, Y, cell in self.v.checkers(mosaic)]
         st = self.stacks3d(photos, Hs)
         self.found, self.levels = [], []
+        x0, y0, x1, y1 = F.VIEW
         for X, Y, col, levels, views, fit in st:
+            if not (math.isfinite(X) and math.isfinite(Y) and x0 <= X <= x1 and y0 <= Y <= y1):
+                self.log('  %s at (%.0f, %.0f) is off the sheet: left out (a photo measured wrong?)' % (col, X, Y))
+                continue
             self.found.append((X, Y, col, F.cell_of(X, Y))); self.levels.append(levels)
             if views < 2:
                 self.log('  %s stack at (%.0f, %.0f) seen from one place only: height %d from its size (less sure)' % (
