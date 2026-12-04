@@ -35,6 +35,7 @@ public:
   int32_t target() const { return target_; }
   bool running() const { return moving_ || target_ != pos_; }
   uint32_t speed() const;                              // present speed, steps/s
+  uint32_t topSpeed() const { return (uint32_t)(((uint64_t)vmax_ * TICK_HZ) >> 32); }  // this move's cruise speed
 
   // start several axes in the same interrupt tick
   static void lock();

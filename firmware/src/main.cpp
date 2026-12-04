@@ -274,12 +274,13 @@ bool prepMove(Axis &a) {
 }
 
 void onCrash(Axis &a) {
+  uint32_t v = a.mot.speed(), top = a.mot.topSpeed();   // read before the halt (it zeroes the speed)
   haltAll();
   loseAxis(a); crashes++;
   if (busy) abortReq = true;
   queueStop();
-  event("CRASH %s: load %u (normal %u) at %lu steps/s, pos %ld - all motors stopped, position not trusted",
-        a.name, a.sg, a.crash.average(), (unsigned long)a.mot.speed(), (long)a.mot.position());
+  event("CRASH %s: load %u (normal %u) at %lu steps/s (move top %lu), pos %ld - all motors stopped, position not trusted",
+        a.name, a.sg, a.crash.average(), (unsigned long)v, (unsigned long)top, (long)a.mot.position());
 }
 
 // straight XY line: both axes get the same speed profile shape, so they start and arrive together
@@ -371,7 +372,7 @@ void service() {
         Axis &a = axes[(loadNext + k) % 3];
         if (!a.mot.running() || !a.ok) continue;
         loadNext = (loadNext + k + 1) % 3;
-        if (a.drv.readLoad(a.sg) && a.crash.sample(a.sg, a.mot.speed())) onCrash(a);
+        if (a.drv.readLoad(a.sg) && a.crash.sample(a.sg, a.mot.speed(), a.mot.topSpeed())) onCrash(a);
         break;
       }
     }

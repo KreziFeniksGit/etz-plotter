@@ -67,6 +67,14 @@ The zero itself repeats within ~0.06 mm (the values minus whole 0.8 mm skips); Y
 So "mm lost" can only show real lost steps in steps other than 0.8 mm: check lost steps with calipers at a fixed
 position instead (`gomm x 5`, measure carriage to frame, fast moves, `gomm x 5`, measure again).
 
+**CRASH in the middle of fast moves (4 Dec):** `m y 20000` from home stopped twice with CRASH y at pos 10098 / 10321
+(the middle of the move = where it starts to slow down), load 48 / 0; also CRASH x at pos 862 and y at pos 121 just
+after the start. The event always said "at 0 steps/s" (it read the speed after the halt: fixed). Likely false trips:
+the detector also judged while speeding up / slowing down, where the load reading swings to 0 by itself. Firmware
+(only compiled): it now judges only at cruise speed and prints the real speed. Check after flashing: `home y`,
+`m y 20000` x 5 without CRASH, then `home y` again ("mm lost" ~0.8 = no real slip). If CRASH still comes at cruise
+speed at the same spot: look for something real there (cable / chain catching, belt rubbing).
+
 ## 4. Steps per mm
 1. `home all`, mark the carriage on the profile, `gomm y 200`, measure the real distance D with a ruler.
    [`steps_per_mm_y`] = 80 x 200 / D. Same for X with 120 mm. Expect 80 +- 1.

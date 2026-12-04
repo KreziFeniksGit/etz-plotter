@@ -33,9 +33,11 @@ public:
   uint8_t pct = 30;              // trip when the load reading falls below pct % of the learnt value; 0 = off
   uint32_t minSpeed = 800;       // steps/s: below this StallGuard is not reliable, so it is not used
   void startMove() { n_ = 0; low_ = 0; }
-  // one load sample while moving; returns true = crash
-  bool sample(uint16_t sg, uint32_t speed) {
-    if (!pct || speed < minSpeed) return false;
+  // one load sample while moving; returns true = crash. Only at cruise speed (speed >= 90 % of the move's top
+  // speed): while the motor speeds up or slows down the reading swings to 0 and back without any obstacle (4 Dec:
+  // tune showed 64, 50, 0, 0, 14, 118 over the accelerations; false CRASH y at the middle of `m y 20000`).
+  bool sample(uint16_t sg, uint32_t speed, uint32_t top) {
+    if (!pct || speed < minSpeed || speed * 10ULL < top * 9ULL) return false;
     // a learnt normal near 0 means this driver gives no usable load reading (2 Dec: X read 0 all through a move
     // after waking from idle -> false CRASH): then nothing can be judged, so it never trips
     if (n_ >= LEARN && avg_ >= MIN_NORMAL && (sg == 0 || sg * 100UL < (uint32_t)avg_ * pct)) {
