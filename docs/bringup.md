@@ -74,6 +74,16 @@ the detector also judged while speeding up / slowing down, where the load readin
 (only compiled): it now judges only at cruise speed and prints the real speed. Check after flashing: `home y`,
 `m y 20000` x 5 without CRASH, then `home y` again ("mm lost" ~0.8 = no real slip). If CRASH still comes at cruise
 speed at the same spot: look for something real there (cable / chain catching, belt rubbing).
+**Measured by Claude over the serial port (4 Dec, after the cruise-only fix):** CRASH y still came at cruise, 11200
+steps/s, loads 22..86 against normals 136..302, at random places. With `crash y 0`, 3 round trips 5 <-> 250 mm each at
+accel 20000, 60000 and 143360, then `home y`: "mm lost" 0.04 / -0.85 / -0.74 = 0 or one 0.8 mm homing skip, so no real
+slip at any of them: the CRASHes were false. At 140 mm/s the load reading dips by itself. `crash y 10`: 8 + 6 legs at
+full speed, no false trip (a real hit on Y reads 0..2). X at 30 %: 8 legs 5 <-> 140 mm, no trip, 0.02 mm lost.
+Advice: `crash y 10`, `save`. (Bare `speed` / `accel` used to SET every motor to 50 / 100: now they only show.)
+**Homing missed the end once (4 Dec):** `home y` from 5 mm ran on without tripping and the motor ground on the idler
+end for ~9 s until Egor cut the motor power. The load at the stop had been 60..84 against a trip line of 89..100 in
+the homings before (0..2 in the first ones): too thin a margin. Firmware (flashed): a trusted axis now searches only
+to the end it expects + 10 mm. Still to do: find a safe `homesgpct` (try 65, watch the stop values; Egor present).
 
 ## 4. Steps per mm
 1. `home all`, mark the carriage on the profile, `gomm y 200`, measure the real distance D with a ruler.
