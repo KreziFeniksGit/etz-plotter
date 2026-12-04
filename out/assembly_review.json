@@ -143,9 +143,9 @@
    "engagement_mm": 4.75
   },
   "wm_f_magnet": {
-   "screw": "M3 x 8 ISO 4026 set screw",
+   "screw": "M4 x 12 ISO 4762",
    "into": "blind",
-   "engagement_mm": 3.5
+   "engagement_mm": 8.5
   },
   "wm_f_xchain0": {
    "screw": "M3 x 12 ISO 4762",
@@ -672,6 +672,7 @@
   249.7,
   417.7
  ],
+ "quick": "wrist only: frame pairs and frame DFM not re-checked",
  "dfm_frame": {
   "foot_1": {
    "size": [

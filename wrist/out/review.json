@@ -6,6 +6,7 @@
   0,
   0,
   0,
+  1,
   0
  ],
  "valid": {
@@ -58,8 +59,8 @@
   "arm_top | arm_bottom": 17.03,
   "servo_case | wrist_carriage": 0.36,
   "arm_top | servo_case": 6.74,
-  "wrist_hub | shelf": 5.35,
-  "electromagnet | shelf": 22.34,
+  "wrist_hub | shelf": 4.33,
+  "electromagnet | shelf": 26.04,
   "end_plate | wrist_carriage": 41.88,
   "spacer_AL | arm_bottom": 0.3,
   "spacer_BT | arm_top": 0.3,
@@ -73,7 +74,7 @@
  },
  "lowest_z_at_h5": {
   "shelf": 36.0,
-  "wrist_hub": 20.0,
+  "wrist_hub": 16.0,
   "end_plate": 50.0,
   "arm_bottom": 51.6
  },
@@ -308,19 +309,29 @@
    "orientation": "shaft end down",
    "qty": 1,
    "size": [
-    14.0,
-    14.0,
-    22.5
+    17.0,
+    13.5,
+    26.5
    ],
    "fits_220": true,
-   "volume_cm3": 3.05,
-   "mass_g": 2.3,
-   "min_wall": 4.41,
+   "volume_cm3": 4.37,
+   "mass_g": 3.3,
+   "min_wall": 2.67,
    "thin_samples": 0,
    "thin_examples": [],
    "steep_overhang_mm2": 0.0,
-   "widest_bridge_mm": 0,
-   "bridges": [],
+   "widest_bridge_mm": 6.6,
+   "bridges": [
+    [
+     6.6,
+     14.4,
+     [
+      0.0,
+      -2.6,
+      23.0
+     ]
+    ]
+   ],
    "sharp_internal_edges": [],
    "n_sharp": 0
   }

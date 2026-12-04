@@ -1,6 +1,7 @@
 # Project status and history
 
-Last update: 3 Dec 2026 (v2.21: own printed cable chain links instead of a bought chain).
+Last update: 4 Dec 2026 (v2.22: new wrist hub for the 12 V KK-P25/11 magnet, M4 screw from the back; bring-up of
+homing, crash detection and the boom camera calib on the real plotter, see `docs/bringup.md`).
 
 ## Where we are
 The whole device is modelled in FreeCAD (Python scripts), checked and exported:
@@ -26,6 +27,11 @@ The whole device is modelled in FreeCAD (Python scripts), checked and exported:
 - 3D build-steps page (new account, 21 Oct): https://claude.ai/artifact/S7toKVhgE4pYoQYChNBrtc. The old Parts checklist link belonged to the old account.
 
 ## Check results (full run 3 Dec 2026, v2.21; same results as v2.17 unless noted)
+- v2.22 (4 Dec): magnet KK-P25/11 (d 25 x 11, M4 right through) on a new `wrist_hub` (d 17 with a flat, M4 x 12 cap
+  screw: head in a side slot, magnet spun on from below; 3 mm hex key through the shaft bore holds the screw). The magnet
+  face stays at H_MID 22.5, so the hub is 4 mm longer. Wrist review: no interference, hub DFM clean (min wall 2.67,
+  bridge 6.6). `ETZ_QUICK=wrist` assembly: static_park {}, fasteners, sweeps, detailed models all clean. Export verified.
+  Why: the old screw head sat on the magnet face, the checker slid off at the first move (4 Dec).
 - v2.21: whole-device run clean with the printed chains (static_park {}, 54-pose sweep, 16-pose fastener sweep,
   detailed models, parked in zones); X bend x 412..494, Y bend y 250..418. Chain link check (own script): one valid
   solid, a neighbour link turns 0..74 deg with no overlap, the stops touch at 0 and 75.4 deg (0.19 mm3 contact = the

@@ -93,8 +93,12 @@ N17P_HOLE_PITCH, N17P_HOLE = 31.0, 3.0   # M3 on a 31 mm square, thread depth ab
 N17P_PILOT_D, N17P_PILOT_H = 22.0, 2.0
 N17P_SHAFT_D, N17P_SHAFT_FLAT, N17P_SHAFT_LEN = 5.0, 4.5, 20.0   # D-shaft; listings say 20..24 (VERIFY: the hub takes 18..22.5)
 N17P_CONN = (16.0, 6.0, 9.0, 16.0)       # 6-pin JST-PH socket on the +x side face: width, out from the face, z from..to above the mounting face (VERIFY)
-# electromagnet P20/15, 5 V, M3 thread on top
-MAG_D, MAG_H = 20.0, 15.0
+# electromagnet KK-P25/11, 12 V, 5 kg (Egor 4 Dec; ampul.eu 2454-1630): d 25 x 11, flat back, M4 thread right through
+# the middle. The screw must come from the back only: a head on the face is a slippery gap under the checker (4 Dec:
+# the checker slid off at the first move). Its tip must stay under the face.
+MAG_D, MAG_H = 25.0, 11.0
+MAG_SCREW_L = 12.0                  # M4 x 12 cap head (ISO 4762) from the hub into the magnet: 8.5 mm of thread, tip 2.5 under the face
+HUB_WALL = 3.5                      # hub floor between the screw head and the magnet back
 # camera board DF-1901A (Egor measured, 19 Nov): PCB 54 x 19, three M3 holes: one on the centre line 3 mm from one end,
 # a pair 14.5 apart 46 mm further on (5 mm from the other end), lens in the middle of the board (d 14, 23 below the
 # PCB), cable at the two-hole end, back-side parts 3 mm
@@ -604,21 +608,29 @@ def shelf():
         cut.append(cyl((x, y, Z_SH0 - 1), bolt(3) / 2, SH_T + 2))
     return cut_all(body, cut)
 
+HUB_HEAD = (7.0, 4.0)               # M4 cap head diameter, height (ISO 4762)
+HUB_R, HUB_FLAT_Y = 8.5, 5.0        # hub radius; flat face at +y 5 from the axis, where the head slot comes out
+
 def wrist_hub():
-    """D-bore press fit on the stepper shaft; the magnet hangs on an M3 x 8 set screw (stud) in a heat-set insert
-    in the hub's bottom (a screw head could not get in: the 5 mm shaft bore is above it). Insert in, stud in from
-    below (4.5 mm in the insert), magnet spun onto the stud by hand with Loctite 243, then the hub goes on the shaft.
-    No home sensor (Egor, 12 Oct): the wrist angle counts from where it is at power-up."""
+    """D-bore press fit on the stepper shaft; the magnet hangs on an M4 x 12 cap screw whose head sits in a pocket
+    above the hub floor (v2.22, KK-P25/11 magnet). The head slides in from the side through a slot (the shaft bore
+    above is too small for it), the thread points down out of the floor. Assembly: screw in, a 3 mm hex key down
+    through the shaft bore into the screw, spin the magnet on (Loctite 243) until its back clamps the floor, key out,
+    then the hub goes on the shaft. No home sensor (Egor, 12 Oct): the wrist angle counts from where it is at power-up."""
     z0, z1 = H_MID + MAG_H, Z_SH1 - N17P_SHAFT_LEN + 12.5      # 12.5 mm of shaft in the hub
-    assert Z_SH1 - N17P_SHAFT_LEN >= z0 + 7.0, 'shaft too long for the hub: it would reach the magnet screw'
-    body = cyl((MAG_X, MAG_Y, z0), 7.0, z1 - z0)
+    zs = z0 + HUB_WALL                                          # the screw head sits here
+    zp = zs + HUB_HEAD[1] + 0.5                                 # head pocket top
+    assert Z_SH1 - 24.0 >= zp + 1.0, 'a 24 mm shaft would reach the screw head pocket'
+    # d 17 with a flat on the slot side: the slot leaves through the flat face, so its side walls stay >= 3 mm
+    body = cyl((MAG_X, MAG_Y, z0), HUB_R, z1 - z0).cut(box(MAG_X - 10, MAG_Y + HUB_FLAT_Y, z0 - 1, MAG_X + 10, MAG_Y + 10, z1 + 1))
     body = fillet_all(body, r_out=0.6, min_len=2.0)
-    cut = [cyl((MAG_X, MAG_Y, z0 - 0.01), INSERT_D / 2, 5.81),         # insert pocket, opens into the shaft bore with a 45 deg cone
-           Part.makeCone(INSERT_D / 2, 3.0, 1.0, V(MAG_X, MAG_Y, z0 + 5.8))]
-    bore = cyl((MAG_X, MAG_Y, z0 + 6.5), (N17P_SHAFT_D + TOL_DBORE) / 2, z1 - z0)
-    flat = box(MAG_X + (N17P_SHAFT_FLAT - N17P_SHAFT_D / 2) + TOL_DBORE / 2, MAG_Y - 4, z0 + 6.4, MAG_X + 4, MAG_Y + 4, z1 + 1)
-    cut.append(bore.cut(flat))
-    return cut_all(body, cut)
+    hr, sr = (HUB_HEAD[0] + 0.6) / 2, (4.0 + 0.3) / 2           # head pocket / shank slot half widths (slide fits)
+    cut = [cyl((MAG_X, MAG_Y, zs), hr, zp - zs), box(MAG_X - hr, MAG_Y, zs, MAG_X + hr, MAG_Y + 8, zp),          # head in from +y
+           cyl((MAG_X, MAG_Y, z0 - 0.01), sr, HUB_WALL + 0.02), box(MAG_X - sr, MAG_Y, z0 - 0.01, MAG_X + sr, MAG_Y + 8, zs + 0.01)]
+    zf = Z_SH1 - 24.0 - 0.5                                     # D flat from below the longest shaft's end; round below it (hex key way)
+    cut.append(cyl((MAG_X, MAG_Y, zp - 0.01), (N17P_SHAFT_D + TOL_DBORE) / 2, z1 - zp + 1.0).cut(
+        box(MAG_X + (N17P_SHAFT_FLAT - N17P_SHAFT_D / 2) + TOL_DBORE / 2, MAG_Y - 4, zf, MAG_X + 4, MAG_Y + 4, z1 + 2)))
+    return fillet_all(cut_all(body, cut), r_in=0.5, r_out=0.4)          # the slot's inner corners too
 
 # =============================================================================
 # 5b. ZIP TIES AND THE WRIST HARNESS

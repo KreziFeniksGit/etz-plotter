@@ -49,7 +49,7 @@ could not assemble, now fixed:
 - **X motor mount:** two motor screw heads hit the cheeks: grooves in the cheeks.
 - **Wrist carriage:** two block screw heads were under the servo plate: a notch for one; the other hole is dropped (3 screws on the X block).
 - **Servo tabs:** the nylocs could not be held (servo case, boom): M2x8 self-tapping screws into the servo plate instead.
-- **Magnet:** its screw head could not pass the 5 mm shaft bore: an M3x8 set screw in a Ruthex insert in the hub, magnet spun on (Loctite 243).
+- **Magnet (v2.22):** an M4x12 cap screw from the back: its head slides into a side slot in the hub, the magnet spins on from below (Loctite 243) while a 3 mm hex key down the shaft bore holds the screw. Nothing on the magnet face.
 - **Control panel:** no room for a driver at the connector board screws: two 6 x 6 access windows in the +x wall.
 **6 mm plywood** (Egor's board): 20 x 10 rubber feet in 1 mm recesses keep the plywood top at z 15, so nothing above moved;
 beam bolt heads sunk 2 mm; all wood screws shortened so they bite 4..6 mm and none comes out underneath.
@@ -201,7 +201,7 @@ Run the model yourself: install FreeCAD 1.0 or 1.1 (Linux AppImage or Windows in
 
 Suggested settings: PETG, 0.2 mm layers, 4 walls, 40 % gyroid, no supports.
 
-**Bought parts:** MG996R servo + 25T aluminium arm horn, NEMA17 pancake 17HS4023S, NK25/11 12 V magnet (2 Dec; CAD still the P20/15), 3x 684ZZ, 6x nylon spacer 4.2x7x3 (3 pivots, 3 camera), 3x shim 4.2x7x0.8, camera DF-1901A, 10x Ruthex M3x5.7.
+**Bought parts:** MG996R servo + 25T aluminium arm horn, NEMA17 pancake 17HS4023S, KK-P25/11 12 V magnet (d25 x 11, M4 through; in the CAD since v2.22), 3x 684ZZ, 6x nylon spacer 4.2x7x3 (3 pivots, 3 camera), 3x shim 4.2x7x0.8, camera DF-1901A, 10x Ruthex M3x5.7.
 
 **Screws:**
 - 4x M3x6 ISO4762: carriage to the rail block.
@@ -212,7 +212,7 @@ Suggested settings: PETG, 0.2 mm layers, 4 walls, 40 % gyroid, no supports.
 - 2x M3x10: shelf to end plate.
 - 4x M3x8 ISO7380: wrist NEMA17 pancake, from below the shelf.
 - 3x M3x12 ISO4762 + hex nut: camera board, from the top through the board, a nylon spacer and the shelf, nut below.
-- 1x M3x6 or M3x8 ISO7380: magnet. Use the length that suits the magnet's thread depth.
+- 1x M4x12 ISO4762 cap screw: magnet (not longer: a 12 mm screw ends 2.5 mm under the magnet face).
 - 1x M3x10 ISO7380: top arm to the horn (r 24 hole, tapped M3 in the horn: VERIFY).
 
 ## Assembly order

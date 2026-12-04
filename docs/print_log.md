@@ -30,7 +30,7 @@ Status: `printed` / `REPRINT` (model changed since) / `-` (not printed yet).
 | 3 | `wrist_arm_bottom` | 1 | printed | v2.19 | 3 Dec | |
 | 3 | `wrist_end_plate` | 1 | printed | v2.19 | 3 Dec | |
 | 3 | `wrist_shelf` | 1 | printed (old) | v2.19 | 3 Dec | v2.20 removed the camera tab and holes (camera moved to the boom). No reprint needed: the old tab is only unused; cut it off if it touches anything |
-| 3 | `wrist_wrist_hub` | 1 | printed | v2.19 | 3 Dec | |
+| 3 | `wrist_wrist_hub` | 1 | **REPRINT** | v2.19 | 3 Dec | v2.22 (4 Dec): new hub for the 12 V KK-P25/11 magnet, M4 x 12 cap screw from the back (head slides in from the side), no insert |
 | 5 | `y_chain_guide` | 1 | printed | v2.19 | 3 Dec | |
 | 5 | `chain_link_x28` | 28 | - | | | v2.21 new: printed cable chain, 14 X + 11 Y + 3 spare. PETG. Print 3 links + 1 of each end first and test the snap and the bend |
 | 5 | `chain_end_fixed_x2` | 2 | - | | | v2.21: fixed end of each chain (boom top, Y chain guide), open top |

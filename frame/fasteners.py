@@ -188,9 +188,10 @@ def wrist_fasteners():
                    extra=('wm_camera_board', 'wm_cam_spacer%d' % i), nut=('hex', zb - W.Z_SH0),
                    note='camera board DF-1901A: down through the board, a nylon spacer and the shelf, nut below'))
     zh = W.H_MID + W.MAG_H                          # hub bottom = magnet top
-    L.append(F('wm_f_magnet', 'set', 3, 8, (W.MAG_X, W.MAG_Y, zh + 4.5), (0, 0, -1), 'wrist', ('blind', 'wm_electromagnet', 3.0, 4.0),
-               insert=('wm_wrist_hub', 4.5 - INSERT_L),
-               note='magnet stud: set screw in an insert in the hub bottom, magnet spun on with Loctite 243 (magnet thread depth VERIFY)'))
+    L.append(F('wm_f_magnet', 'cap', 4, W.MAG_SCREW_L, (W.MAG_X, W.MAG_Y, zh + W.HUB_WALL), (0, 0, -1), 'wrist',
+               ('blind', 'wm_electromagnet', 6.0, W.MAG_H - 0.5),
+               note='magnet: head in the hub pocket (slides in from the side), magnet spun on from below with Loctite 243; '
+                    'the tip stays under the magnet face (M4 thread right through the magnet)'))
     for i, x in enumerate((10.0, 20.0)):
         L.append(F('wm_f_xchain%d' % i, 'cap', 3, 12, (x, 0.0, W.CHAIN_TOP + 4.5), (0, 0, -1), 'xcar', ('nut', None, 2.4, None),
                    extra=('cable_chain_x',), nut=('hex', 4.5 + W.CHAIN_PLATE_T), note='X chain moving end link on the chain post'))
