@@ -179,6 +179,12 @@ class BoomApp(App):
         self.levels = []                   # stack height of each self.found (from the stereo)
         m = cv2.imread(MASK_FILE, cv2.IMREAD_GRAYSCALE) if os.path.exists(MASK_FILE) else None
         self.mask = m > 127 if m is not None else None                                     # True = not hidden by the wrist
+        # the motion settings from machine_cal.json, as run.py does: never what the board has saved (4 Dec: the board
+        # had X's tuned 143360 steps/s^2 and the held checker flew off at the first move)
+        for line in ('speed x %d' % c['speed_x'], 'speed y %d' % c['speed_y'], 'accel x %d' % c['accel_x'],
+                     'accel y %d' % c['accel_y'], 'jerk x %d' % c['jerk_ms'], 'jerk y %d' % c['jerk_ms']):
+            if link is not None:                                                            # (None: a photo replay)
+                link.send(line)
 
     # ------------------------------------------------------------ board
     def pump(self):
