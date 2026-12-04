@@ -161,6 +161,7 @@ def self_test():
     cal = M.load_cal()
     cal = {k: v for k, v in cal.items() if not k.startswith('bcam_') or k in M.DEFAULTS}   # fresh: no saved camera calib
     cal['bcam_h'] = LENS[2]                                                  # as if measured with a ruler
+    cal['bcam_photo_x'] = 0.0             # the simulated wrist box is not checked against the real one: keep X 0 here
     cal.update(home_pxb=287.0, home_pyc=40.0, travel_x=165.0, travel_y=336.0)
     tw.cal.update(cal)
     cam = BoomSimCamera(tw)

@@ -5,7 +5,7 @@ calib finds it as the part that never changes): only the rest is used. One windo
 mag on, ...) go straight to the board, plus:
   look      photo now: dots and marks found, saved to laptop/out/bcam_look.png
   calib     lens + camera motion. Needs the empty sheet (no checkers) on the table and the axes zeroed.
-            X goes to 0, Y sweeps the whole travel (about 15 photos) and the printed grid dots are measured.
+            X goes to bcam_photo_x (136 mm: the wrist out of view), Y sweeps the whole travel (about 15 photos) and the printed grid dots are measured.
   offset    camera to magnet, with motor moves. First: clear the sheet, `mag on` and stick ONE checker on the magnet.
             The plotter puts it down at 4 places, finds each with the camera and picks it up again; at the end it
             leaves it at the last place. Prints the real steps/mm of X and Y and the angle between the axes.
@@ -338,7 +338,7 @@ class BoomApp(App):
         # the dots are matched on lens-corrected photos (the last calib's lens, or the default for this camera),
         # then the lens is measured again from the raw dots
         ty = self.cal['travel_y']
-        bx = 0.0
+        bx = min(self.cal.get('bcam_photo_x', 0.0), self.cal['travel_x'])   # X where the wrist is out of the picture
         # 1. find a field mark: the camera sees the whole width, so a sweep along Y meets mark 27 or 28
         ym = None
         for ay in np.arange(0.0, ty + 1.0, 40.0):
