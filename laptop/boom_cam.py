@@ -193,7 +193,9 @@ class BoomApp(App):
             kind, text = self.link.log.get()
             if kind == 'rx' and text.startswith('event'):
                 self.events.put(text)
-                if self.abort is None and any(b in text for b in BAD_EVENTS):
+                # the wrist driver dropping out does not matter here (boom_cam never turns the wrist; 4 Dec it flapped
+                # "no answer" / "answered" and aborted every move)
+                if self.abort is None and any(b in text for b in BAD_EVENTS) and 'driver w:' not in text:
                     self.abort = text
                     self.link.send('stop')
                     self.log('  ABORT: %s -> stop sent, everything stopped' % text)
@@ -525,8 +527,15 @@ class BoomApp(App):
     def sweep(self):
         """photos along the whole Y travel. Stereo (bcam_stereo, default): spaced so that every checker is seen whole
         in 2+ photos (half the clear band less a checker); otherwise 3/4 of the clear band (fewer photos, flat only)"""
-        if self.A is None or self.K is None or not self.tab or self.mask is None:
-            raise RuntimeError('run calib and offset first')
+        if self.K is None or not self.tab or self.mask is None:
+            raise RuntimeError('run calib first')
+        if self.A is None:
+            # no offset yet: the calib sheet is taken to lie where the CAD puts it. Cells, colours, heights and field
+            # mm still come from the sheet's own dots; only the axis (magnet) numbers are then nominal.
+            f = [(0.0, 0.0), (100.0, 0.0), (0.0, 100.0)]
+            a = [M.magnet_to_axis(M.NOMINAL_ORIGIN[0] - Y, M.NOMINAL_ORIGIN[1] + X, self.cal) for X, Y in f]
+            self.A, _, _ = fit_affine(np.array(f), np.array(a))
+            self.log('no offset yet: magnet / axis positions are the CAD guess (cells, colours, heights are measured)')
         bx = self.cal.get('bcam_x', 0.0)
         w, h = self.cal['bcam_size']
         a = apply(self.Gk(self.yref), [(w / 2, self.band[0]), (w / 2, self.band[1])])
