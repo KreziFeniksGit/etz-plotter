@@ -88,7 +88,10 @@ to the end it expects + 10 mm.
 -0.38 (first after the change of trip point), then -0.77 / -0.79 / -0.77 (repeats within 0.02 mm). "At the stop" is the
 reading that tripped it, so it always sits just under the line: the trip comes sooner, with less push into the end.
 From far away (`crash y 10`, `gomm y 200`, `home y`): -0.82 mm lost = tripped at the real end, pass.
-Still to check: X at 65 %.
+X at 65 % (4 Dec): mm lost +0.59 / +0.23 / +0.01 / +0.80 (last one from 120 mm away): the trip now comes on the
+first touch of the soft orange stopper, which gives a little differently each time, so X's zero repeats within
+~0.8 mm (at 50 % it pushed in harder and repeated within ~0.06 mm plus whole 0.8 mm skips). Accepted for now: much
+less than the magnet's capture radius. If X picks miss: a per-axis trip % (X 50, Y 65) or a hard printed X stop.
 
 ## 4. Steps per mm
 1. `home all`, mark the carriage on the profile, `gomm y 200`, measure the real distance D with a ruler.
