@@ -113,6 +113,10 @@ less than the magnet's capture radius. If X picks miss: a per-axis trip % (X 50,
    4: 22, 5: 19, 6: 15. Fit (all within 0.4 deg): `servo_us_level` 724.6, `servo_us_per_deg` 10.14, `servo_sign` -1
    (in `laptop/machine_cal.json`). Carry height 36 mm = servo 11.3 deg. Egor drives the machine from the serial
    monitor for now, not the laptop programs.
+   **Re-measured 5 Dec (Egor), new hub and 12 V magnet:** 1 stack 52, 2: 48, 3: 45, 4: 42, 5: 39, 6: 35. All exactly
+   20 deg above the 2 Dec numbers: the same slope (10.14 us per arm degree, all within 0.45 deg), only
+   `servo_us_level` moves to 946.8. Carry height 36 mm = servo 31.3 deg, face 40 mm = 28.7 deg. A shift the same at
+   every height means the arm angle moved (servo horn re-seated / arm moved on the horn), not the magnet face.
 1. `servo 1500`: arms level? Measure the magnet face height above the table: should be about 22.5 mm.
 2. Find the pulse for face height 5 mm (touching a single checker: 5 mm) and for 40 mm: `servo 1300`, `servo 1700`...
    With us5, us40: [`servo_us_per_deg`] = |us40 - us5| / 25.2, [`servo_sign`] = +1 if us40 > us5 else -1,
