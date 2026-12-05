@@ -37,7 +37,16 @@ public:
   const uint8_t *lastRx() const { return rx_; }
   uint8_t lastRxLen() const { return rxLen_; }
 
+  // UART health: reads that needed the retry, writes the driver did not count (IFCNT) and were sent again,
+  // writes still not counted after 3 tries
+  uint32_t readRetries() const { return readRetries_; }
+  uint32_t writeRetries() const { return writeRetries_; }
+  uint32_t writeFails() const { return writeFails_; }
+
 private:
+  bool readOnce(uint8_t reg, uint32_t &value);
+  void writeOnce(uint8_t reg, uint32_t value);
+  uint32_t readRetries_ = 0, writeRetries_ = 0, writeFails_ = 0;
   static uint8_t crc8(const uint8_t *data, uint8_t len);
   static uint8_t mres(uint16_t microsteps);
   void writeChopconf();

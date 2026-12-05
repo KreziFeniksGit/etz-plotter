@@ -46,7 +46,7 @@ DISC_R = 16.0                    # mm: a checker counts as seen whole when this 
                                  # looks 15 % bigger than 26 mm)
 LINK_MM = 12.0                   # two photos' sightings of one stack agree within this (after the 1-level correction)
 BASE_MIN = 15.0                  # mm the lens must move between two sightings to tell the height
-BAD_EVENTS =('CRASH', 'HOT ', 'battery stop', 'no answer', 'q stopped', 'watchdog')   # -> stop everything, abort
+BAD_EVENTS =('CRASH', 'HOT ', 'battery stop', 'no answer', 'q stopped', 'watchdog', 'drive power off')   # -> stop everything, abort
 
 
 SETTLE_MAX = 1.5                  # s: longest wait for the picture to stop shaking after a move

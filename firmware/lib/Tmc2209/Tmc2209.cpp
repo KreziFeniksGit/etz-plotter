@@ -15,7 +15,24 @@ uint8_t Tmc2209::crc8(const uint8_t *data, uint8_t len) {
 }
 
 // Write datagram (8 bytes): sync 0x05, address, register | 0x80, 4 data bytes (MSB first), CRC.
+// Every write is checked (datasheet 5.1: IFCNT counts the write datagrams the driver accepted): read IFCNT, write,
+// read it again; if it did not go up by one the datagram was lost (a glitch on the shared wire, seen 4 Dec) and is
+// sent again, up to 3 times. A lost write would leave e.g. the driver off or at the wrong current with no sign of it.
+// If IFCNT cannot be read at all (no driver / no drive power) the write is sent once, unchecked, so a missing driver
+// does not hold the loop up.
 void Tmc2209::writeReg(uint8_t reg, uint32_t value) {
+  // (all our writes set a whole register, or clear flags by writing 1s, so sending one twice does no harm)
+  uint32_t c0, c;
+  if (!readReg(IFCNT, c0)) { writeOnce(reg, value); return; }
+  for (uint8_t t = 0; t < 3; t++) {
+    if (t) writeRetries_++;
+    writeOnce(reg, value);
+    if (readReg(IFCNT, c) && (uint8_t)(c - c0) != 0) return;   // counted (8-bit counter, wraps)
+  }
+  writeFails_++;
+}
+
+void Tmc2209::writeOnce(uint8_t reg, uint32_t value) {
   uint8_t d[8] = {0x05, addr_, (uint8_t)(reg | 0x80), (uint8_t)(value >> 24), (uint8_t)(value >> 16),
                   (uint8_t)(value >> 8), (uint8_t)value, 0};
   d[7] = crc8(d, 7);
@@ -30,7 +47,14 @@ void Tmc2209::writeReg(uint8_t reg, uint32_t value) {
 
 // Read request (4 bytes): sync, address, register, CRC. The driver answers with 8 bytes: sync, 0xFF (master
 // address), register, 4 data bytes, CRC. With the shared wire we first get our own 4 request bytes back.
+// one retry: a single garbled answer (CRC wrong / bytes lost on the shared wire) is common enough to matter
 bool Tmc2209::readReg(uint8_t reg, uint32_t &value) {
+  if (readOnce(reg, value)) return true;
+  readRetries_++;
+  return readOnce(reg, value);
+}
+
+bool Tmc2209::readOnce(uint8_t reg, uint32_t &value) {
   uint8_t q[4] = {0x05, addr_, reg, 0};
   q[3] = crc8(q, 3);
   while (uart_.available()) uart_.read();

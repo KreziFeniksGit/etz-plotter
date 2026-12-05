@@ -22,6 +22,17 @@ public:
   bool is(uint8_t i, const char *s) const { return strcmp(word(i), s) == 0; }
   long argInt(uint8_t i) const { return strtol(word(i), nullptr, 10); }
   float argFloat(uint8_t i) const { return strtof(word(i), nullptr); }
+  // strict: false when word i is missing or not a whole number ("gomm y" or "gomm y 1o0" must not mean 0)
+  bool num(uint8_t i, float &v) const {
+    if (i >= n_) return false;
+    char *e; v = strtof(w_[i], &e);
+    return e != w_[i] && *e == 0 && isfinite(v);
+  }
+  bool inum(uint8_t i, long &v) const {
+    if (i >= n_) return false;
+    char *e; v = strtol(w_[i], &e, 10);
+    return e != w_[i] && *e == 0;
+  }
 
   // run a stored line (move queue) through the same parser; a half-typed line is kept
   void load(const char *line);

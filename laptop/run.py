@@ -24,7 +24,7 @@ import route_planner as R
 import tasks as T
 from esp_link import EspLink, list_ports
 
-ABORT_EVENTS = ('CRASH', 'HOT', 'watchdog', 'battery stop', 'q stopped')
+ABORT_EVENTS = ('CRASH', 'HOT', 'watchdog', 'battery stop', 'q stopped', 'drive power off')
 
 class RunAborted(Exception):
     pass
@@ -313,8 +313,8 @@ class Runner:
         crashed = 'CRASH' in why
         self.abort_reason = None
         try:
-            if 'battery' in why:
-                pass                                        # moves are refused: stay where it is
+            if 'battery' in why or 'drive power' in why:
+                pass                                        # moves refused / motors without power: stay where it is
             else:
                 if crashed:
                     self.send('home all')
@@ -471,9 +471,12 @@ def _twin_run(setup, number, params, sheet=(0.0, 0.0, 0.0), speed=25.0, fault=No
         time.sleep(0.05)
         if fault == 'battery':
             tw.set_battery(13.9)
+        if fault == 'drive':
+            tw.set_drive(0)
         if fault == 'crash':
-            with tw.lock:
-                tw._event('CRASH x: test fault')
+            with tw.lock:                                         # as the firmware does it: stop, reason, then the queue
+                tw._halt_all(); tw.ax['x'].update(lost=1, homed=0)
+                tw._event('CRASH x: test fault'); tw._queue_stop()
     th.join(timeout=120)
     vt = r.took if r.took is not None else -1.0
     link.disconnect()
@@ -588,6 +591,11 @@ def self_test(n_random=30):
     # 7. faults
     r, tw, lines, vt = _twin_run(spread, 6, {'cell': 'В4', 'order': 'red,green,blue'}, fault='battery')
     check('fault: battery stop -> run aborted, magnet off, LED off', r.phase == 'aborted' and tw.mag == 0 and tw.led_red == 0)
+    r, tw, lines, vt = _twin_run(spread, 6, {'cell': 'В4', 'order': 'red,green,blue'}, fault='drive')
+    i = next((n for n, (k, t) in enumerate(lines) if 'drive power off' in t), len(lines))
+    check('fault: stop button -> aborted, no park attempt, magnet off, LED off', r.phase == 'aborted' and tw.mag == 0
+          and tw.led_red == 0 and i < len(lines) and
+          not any(k == 'tx' and {'linemm', 'gomm', 'home'} & set(t.split()[:2]) for k, t in lines[i:]))
     r, tw, lines, vt = _twin_run(spread, 6, {'cell': 'В4', 'order': 'red,green,blue'}, fault='crash')
     check('fault: crash event -> aborted, re-homed and parked, LED off', r.phase == 'aborted' and parked(tw))
     print('run self-test:', 'PASS' if ok_all else 'FAIL')

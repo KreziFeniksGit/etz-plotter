@@ -43,6 +43,10 @@ defaults; set the motor values again (or `tune`) and `save`.
 | **Laptop watchdog** | with `wd <ms>` set, the motors stop if no command / ping arrives in time |
 | **Long commands** | `selftest`, `tune`, `test`, `home` still answer `ping` and `json`, and `stop` aborts them; other commands get `err busy (...)` |
 | **Battery guard** | battery voltage read every 100 ms, averaged over about 8 readings. Below 14.8 V `event battery low (14.75 V)`, below 14.0 V `event battery stop (13.98 V)`: motors stop, queue stopped, every move refused with `err battery` until the average is back above 15.1 V (`event battery ok (...)`). Below 5 V = no battery (bench on USB): guard off. Thresholds: `set batlow`, `set batstop` (0 = off) |
+| **Stop button (5 Dec)** | the drive bus sense (GPIO42) going LOW for 100 ms with the battery above 14.5 V = drive power cut: all motors stop, the queue is dropped, every axis is "position not trusted" (`zero` / `home` again), `event drive power off (stop button?), battery 15.6 V: ...`; back on: `event drive power on`. Below 14.5 V it is ignored: the sense divider (100 k / 22 k) gives 2.52 V at 14 V, at the ESP32's HIGH threshold, so a sagging low battery could look like the button. Not tested on the board yet |
+| **Driver UART checks (5 Dec)** | a read with no / bad answer is tried once more; every write is checked with the driver's write counter (IFCNT) and sent again up to 3 times (a lost write could leave a driver off or at the wrong current). If one still does not arrive: `event driver x: a setting did not arrive after 3 tries - sent all again (UART wire?)`. A driver counts as "no answer" only after 3 status reads in a row fail (4 Dec). `status` shows the counts since power-on |
+| **Event order (5 Dec)** | the reason (`CRASH`, `HOT`, `battery stop`, `watchdog`, `drive power off`) comes before `event q stopped`: the laptop acts on the first one it sees (before, run.py saw only "q stopped" and after a crash parked without homing again) |
+| **Numbers (5 Dec)** | a command whose number is missing or mistyped answers `err ...` instead of using 0 (`gomm y` used to drive Y to 0 mm, `cur x` set 100 mA, `heat limits` set 40 / 45 C). `m`, `g`, `line` need whole steps. `cur x`, `hold x`, `idle` alone show the value |
 | **Magnet guard** | the magnet switches itself off after 30 s on (`event magnet timeout`); `set magmax` |
 | **Soft limits** | after `home`, X and Y moves outside their limits (default X 0..165, Y 0..336 mm, VERIFY; 143 before model v2.17: a board with saved settings keeps its old `xmax`, so `set xmax 165` + `save`) are refused with `err limit x`, for every move command (steps or mm). Before homing all moves are allowed and json shows `homed:0`. A crash or `off` clears `homed`. Since 2 Dec (no switches yet) `zero x` / `zero y` also count as homed: zero each axis by hand at its switch end, then the limits apply |
 
@@ -57,7 +61,7 @@ defaults; set the motor values again (or `tune`) and `save`.
 | `line 8000 3000` | X and Y together in a straight line to these absolute steps; they arrive at the same moment |
 | `all 1` | all three motors 1 turn at once |
 | `stop` | stop everything (decelerate); aborts a long command; empties the queue (`event q stopped`). Does not touch the servo or the magnet (it would drop a carried checker) |
-| `speed 3200`, `accel 6400` | max speed (steps/s, up to 16000), acceleration, all motors |
+| `speed 3200`, `accel 6400` | max speed (steps/s, up to 16000), acceleration, all motors. Defaults since 5 Dec: X, Y speed 8200 (102 mm/s), accel 40000, jerk 20 ms (measured on the plotter, as `machine_cal.json`); wrist 3200 / 6400 / 0. A board with a saved `boot` profile keeps its own until `defaults` |
 | `speed x 1600`, `accel w 3200` | the same for one motor only (each motor keeps its own) |
 | `jerk 40`, `jerk x 40` | S-curve: the acceleration builds up over 40 ms (0 = trapezoid). Gentler on a carried stack |
 | `cur x 700`, `hold x 30` | moving current in mA (max = the motor's rating) / standing current in % of it |
@@ -103,11 +107,14 @@ json has, besides the v4 fields: `vbatavg` (averaged battery V), `bat` (0 ok, 1 
 
 ## Not tested yet / VERIFY once built
 - Which end each home switch is at and where it triggers (`xhomedir`, `xhome`; limits X 0..143, Y 0..336 are the
-  modelled travel). Run the first `home x` with a hand on the stop button.
+  modelled travel). Run the first `home x` with a hand on the stop button. End-stop homing default `homesgpct` is 65
+  since 5 Dec (50 missed the stop once on 4 Dec).
 - Magnet hold 40 %: the pull falls faster than the current, so test that 40 % holds a checker through the fastest
   moves (and with the 5 V rail sagging); raise `maghold` if it drops one.
 - Servo slew 1500 us/s must be slower than the real MG996R under load, or `event servo done` comes too early.
 - Battery thresholds rely on the 100 k / 15 k divider and the ESP32 ADC (about +-2 %): compare `vbatavg` with a multimeter.
+- 5 Dec changes, compiled and run on the twin only: press the stop button during a move (expect `drive power off`,
+  then `drive power on` on release); check `status` shows few or no UART retries; type `gomm y` (expect `err`).
 
 ## Next
 Distance sensor, connectors A / B / C. Ideas list: `docs/ideas.md`.

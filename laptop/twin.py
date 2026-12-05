@@ -98,6 +98,9 @@ class Twin:
                            spd=3200, acc=6400, jerk=0, hold=50, cpct=30, mt=25.0, warm=0, hot=0, lost=1, homed=0,
                            t_act=0.0)
                    for n in self.AXES}
+        for n in ('x', 'y'):                          # firmware defaults since 5 Dec: the values measured on the plotter
+            self.ax[n].update(spd=8200, acc=40000, jerk=20)
+        self.drive, self.drive_off = 1, False         # drive bus (stop button); set_drive(0) = stop pressed
         self.stream, self.wd, self.idle = 0, 0, 60
         self.t_stream = 0.0; self.t_cmd_real = time.time(); self.wdtrip = 0
         lvl = float(self.cal['servo_us_level'])     # start with the arms level (1500 us is not level on Egor's servo)
@@ -242,7 +245,17 @@ class Twin:
         if self.vbat < 14.8 and self.vbat_state == 0:
             self.vbat_state = 1; self._event('battery low (%.2f V)' % self.vbat)
         if self.vbat < 14.0 and self.vbat_state == 1:
-            self.vbat_state = 2; self._halt_all(); self._queue_stop(); self._event('battery stop (%.2f V)' % self.vbat)
+            self.vbat_state = 2; self._halt_all(); self._event('battery stop (%.2f V)' % self.vbat); self._queue_stop()
+        # stop button (firmware driveGuard): only with the battery above 14.5 V (the sense pin is marginal below)
+        if not self.drive and not self.drive_off and self.vbat >= 14.5:
+            self.drive_off = True; self._halt_all()
+            for x in self.ax.values():
+                x.update(lost=1, homed=0)
+            self._event('drive power off (stop button?), battery %.1f V: motors stopped, positions not trusted '
+                        '(zero / home again)' % self.vbat)
+            self._queue_stop()
+        if self.drive and self.drive_off:
+            self.drive_off = False; self._event('drive power on')
         # queue
         if self.q_running and self.vt >= self.q_wait_until and not self.moving() and not self._mag_settling():
             if self.queue:
@@ -334,6 +347,10 @@ class Twin:
     def set_battery(self, v):
         with self.lock:
             self.vbat = v
+
+    def set_drive(self, on):
+        with self.lock:
+            self.drive = 1 if on else 0
 
     def scan(self, noise=0.6):
         """what a camera scan would report: marks {id: (mx, my)} and top checkers [(mx, my, colour, tag, levels, angle)]"""
@@ -560,6 +577,13 @@ def self_test():
     tw2.out = b''; tw2.vbat = 14.003; _wait(tw2, lambda: tw2.vbat_state == 2, 400)
     tw2._cmd('gomm x 10')
     check('battery below 14.0 V -> battery stop, moves refused', 'battery stop' in tw2.out.decode() and tw2.out.decode().strip().endswith('err battery'))
+    # stop button
+    tw3 = Twin(); tw3._cmd('home all'); _wait(tw3, lambda: not tw3.moving())
+    tw3._cmd('q gomm x 100'); tw3._cmd('q gomm y 200'); tw3._cmd('qrun'); _wait(tw3, lambda: tw3.moving(), 5)
+    tw3.out = b''; tw3.set_drive(0); _wait(tw3, lambda: tw3.drive_off, 5)
+    o = tw3.out.decode()
+    check('stop button -> drive power off, queue stopped, positions not trusted',
+          'drive power off' in o and 'q stopped' in o and not tw3.moving() and all(x['lost'] for x in tw3.ax.values()))
     print('twin self-test:', 'PASS' if ok else 'FAIL')
     return ok
 

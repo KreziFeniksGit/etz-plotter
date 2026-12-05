@@ -66,8 +66,8 @@ constexpr uint32_t CFG_MAGIC = 0xE7202605;
 // Soft limits X 0..165, Y 0..336 = the modelled travel (PXB 287..452 since model v2.17, PYC 40..376), switch at the 0 end: VERIFY
 // once built (where the switch really triggers, which end, any overtravel).
 const Cfg DEFAULTS = {CFG_MAGIC, sizeof(Cfg), {
-  {3200, 6400, 0, 900, 2000, 900, 0, 50, 30, 0},
-  {3200, 6400, 0, 900, 2000, 900, 0, 50, 30, 0},
+  {8200, 40000, 20, 900, 2000, 900, 0, 50, 30, 0},     // X, Y: speed / accel / jerk measured on the plotter (4 Dec,
+  {8200, 40000, 20, 900, 2000, 900, 0, 50, 30, 0},     // laptop machine_cal.json): 102 mm/s, above the ETZ 100 mm/s
   {3200, 6400, 0, 600, 700, 600, 0, 50, 30, 0}},
   60, 70, 90, {0, 0},
   {80.0f, 80.0f, 3200.0f / 360.0f},
@@ -79,7 +79,7 @@ const Cfg DEFAULTS = {CFG_MAGIC, sizeof(Cfg), {
   14.8f, 14.0f,
   360.0f,
   12.0f,
-  {0.0f, 0.0f}, 40.0f, 60.0f, 50.0f};
+  {0.0f, 0.0f}, 40.0f, 60.0f, 65.0f};   // homesgpct 65: at 50 the end stop was missed once (4 Dec)
 Cfg cfg = DEFAULTS;
 char profileName[16] = "defaults";
 
@@ -99,6 +99,7 @@ struct Axis {
   bool homed = false;      // found its home switch since the position was last lost: soft limits apply
   bool otpwSeen = false;
   uint8_t misses = 0;      // status reads in a row with no answer (one bad read on the shared wire is not "off")
+  uint32_t writeFailsSeen = 0;   // driver writes that never arrived, already reported
   uint32_t lastActive = 0, drvStatus = 0, lastLoad = 0;
   uint16_t sg = 0;
   Axis(const char *n, uint8_t a, uint8_t step, uint8_t dir)
@@ -121,6 +122,8 @@ uint16_t qDone = 0;
 uint32_t qWaitUntil = 0;
 bool ledRed = false;
 Debounce startBtn(30);
+Debounce stopSense(100);                   // drive bus sense (GPIO42): LOW for 100 ms = drive power cut
+bool driveOff = false;                     // "drive power off" reported, "drive power on" not yet
 Ema vbatAvg(8);
 uint8_t vbatN = 0, batState = 0;           // readings since a battery appeared; 0 ok, 1 low, 2 stop (moves refused)
 
@@ -155,6 +158,19 @@ void queueStop() {                          // stop / crash / watchdog / heat / 
   if (!qRunning && !queue.size()) return;
   qRunning = false; queue.clear(); qWaitUntil = 0;
   event("q stopped");
+}
+
+// a number argument that must be there and be a number: else "err <usage>" and false. Before (5 Dec) a missing or
+// mistyped number read as 0: "gomm y" drove Y to 0 mm, "cur x" set 100 mA, "heat limits" set 40 / 45 C.
+bool needNum(uint8_t i, float &v, const char *usage) {
+  if (con.num(i, v)) return true;
+  con.reply("err %s", usage);
+  return false;
+}
+bool needInt(uint8_t i, long &v, const char *usage) {
+  if (con.inum(i, v)) return true;
+  con.reply("err %s", usage);
+  return false;
 }
 
 // axis units: X, Y in mm, wrist in degrees
@@ -254,6 +270,15 @@ void readTelemetry(Axis &a) {
     if (!on) a.drv.enable(false);           // keep "off" / "sleeping"
     event("driver %s: answered, configured", a.name);
   }
+  if (a.drv.writeFails() != a.writeFailsSeen) {     // a setting (current, on/off, ...) may be wrong: send them all again
+    a.writeFailsSeen = a.drv.writeFails();
+    event("driver %s: a setting did not arrive after 3 tries - sent all again (UART wire?)", a.name);
+    bool on = a.drv.enabled();
+    a.drv.begin(a.c->mA, MICROSTEPS);
+    applyAxis(a);
+    if (!on) a.drv.enable(false);
+    a.writeFailsSeen = a.drv.writeFails();
+  }
   a.drv.readStatus(a.drvStatus);
   a.drv.readLoad(a.sg);
   if ((a.drvStatus & 1) && !a.otpwSeen) { a.otpwSeen = true; event("driver %s chip hot (pre-warning)", a.name); }
@@ -283,9 +308,11 @@ void onCrash(Axis &a) {
   haltAll();
   loseAxis(a); crashes++;
   if (busy) abortReq = true;
-  queueStop();
+  // the reason first, then "q stopped": the laptop acts on the first event it sees (5 Dec: run.py saw only
+  // "q stopped", so after a real crash it parked without homing again)
   event("CRASH %s: load %u (normal %u) at %lu steps/s (move top %lu), pos %ld - all motors stopped, position not trusted",
         a.name, a.sg, a.crash.average(), (unsigned long)v, (unsigned long)top, (long)a.mot.position());
+  queueStop();
 }
 
 // straight XY line: both axes get the same speed profile shape, so they start and arrive together
@@ -316,8 +343,8 @@ void heatGuard(float dt) {
       a.hot = true;
       a.mot.halt(); a.drv.enable(false);
       if (busy) abortReq = true;
-      queueStop();
       event("HOT %s: about %.0f C - driver off until it cools", a.name, t);
+      queueStop();
     } else if (t >= cfg.warnC && !a.warm) {
       a.warm = true;
       a.drv.setHoldPercent(min<uint8_t>(a.c->hold, 20));
@@ -356,10 +383,33 @@ void batteryGuard() {
     batState = 2;
     stopAll();
     if (busy) abortReq = true;
-    queueStop();
     event("battery stop (%.2f V)", v);
+    queueStop();
   }
   if (batState && v > max(cfg.batLow, cfg.batStop) + 0.3f) { batState = 0; event("battery ok (%.2f V)", v); }
+}
+
+// stop button / drive bus: with the drive power cut the drivers stop driving, the motors turn freely, and the step
+// counts no longer say where the carriages are. Before (until 5 Dec) the firmware went on as if nothing happened:
+// the queue kept running and the positions stayed "trusted". Now: everything stops, the queue is dropped and every
+// axis is marked not trusted (zero / home again). The sense is a digital pin on a 100k/22k divider: 14 V reads
+// 2.52 V, just above the ESP32-S3's HIGH level (2.48 V), so with a low battery a sagging bus can read LOW with the
+// button untouched. The battery divider sits before the button, so it still shows the battery when stop is pressed:
+// only a LOW sense with the battery above 14.5 V counts (a low battery is the battery guard's job).
+void driveGuard() {
+  if (!stopSense.update(digitalRead(PIN_STOP_SENSE))) return;
+  if (stopSense.level() == HIGH) {
+    if (driveOff) { driveOff = false; event("drive power on"); }
+    return;
+  }
+  float v = batteryVolts();
+  if (v < 14.5f || driveOff) return;
+  driveOff = true;
+  haltAll();
+  for (auto &a : axes) loseAxis(a);
+  if (busy) abortReq = true;
+  event("drive power off (stop button?), battery %.1f V: motors stopped, positions not trusted (zero / home again)", v);
+  queueStop();
 }
 
 uint8_t telemetryNext = 0, loadNext = 0;
@@ -397,13 +447,14 @@ void service() {
   if (lift.update()) Serial.print("event servo done\r\n");      // routine: not in the black box
   if (magnet.update()) event("magnet timeout");
   if (startBtn.update(digitalRead(PIN_START)) && startBtn.level() == LOW) event("start");
+  driveGuard();
   if (now - lastVbat >= VBAT_MS) { lastVbat = now; batteryGuard(); magnet.setHold(magHoldPct()); }
   if (streamMs && now - lastStream >= streamMs) { lastStream = now; printJson(); }
   if (wdMs && !wdTripped && now - lastCmd > wdMs) {  // laptop silent: stop everything
     stopAll(); wdTripped = true;
     if (busy) abortReq = true;
-    queueStop();
     event("watchdog: no ping, motors stopped");
+    queueStop();
   }
 }
 
@@ -474,6 +525,8 @@ void printStatus(Axis &a) {
                 (unsigned long)a.c->spd, (unsigned long)a.c->acc, a.c->jerk, (long)a.mot.position(),
                 a.lost ? " (NOT TRUSTED)" : "", a.temp(), a.hot ? " HOT" : a.warm ? " warm" : "",
                 a.sleeping ? "  sleeping" : "", a.c->crashPct);
+  Serial.printf("     UART since power-on: %lu reads retried, %lu writes sent again, %lu writes lost\r\n",
+                (unsigned long)a.drv.readRetries(), (unsigned long)a.drv.writeRetries(), (unsigned long)a.drv.writeFails());
 }
 
 // ---------------------------------------------------------------- checks
@@ -839,7 +892,8 @@ void setCmd() {
       if (anyMoving()) { con.reply("err stop the motors first"); return; }
       AX.homed = AY.homed = false;                 // positions in mm change meaning: home again
     }
-    float v = con.argFloat(2);
+    float v;
+    if (!needNum(2, v, "set <name> <number>")) return;
     bool servoLim = p.v == &cfg.servoMin || p.v == &cfg.servoMax;
     if (servoLim) {                                // like the servo command: 0..180 = degrees, 500..2500 = us
       if (v < 0.0f || (v > 180.0f && v < 500.0f) || v > 2500.0f) {
@@ -870,7 +924,8 @@ void queueAdd() {
   if (!queueable(con.word(1))) {
     con.reply("err q: only g m r line gomm linemm wrist servo mag led home wait"); return;
   }
-  if (con.is(1, "wait") && con.words() < 3) { con.reply("err q wait <ms>"); return; }
+  long ms;
+  if (con.is(1, "wait") && (!con.inum(2, ms) || ms < 0)) { con.reply("err q wait <ms>"); return; }
   char line[MoveQueue::LEN] = "";
   for (uint8_t i = 1; i < con.words(); i++) {
     if (i > 1) strlcat(line, " ", sizeof line);
@@ -954,7 +1009,8 @@ bool perAxisSetting(const char *what) {
     con.reply("ok %s (%s <value> = all, %s x <value> = one)", what, what, what);
     return true;
   }
-  long v = con.argInt(one ? 2 : 1);
+  long v;
+  if (!con.inum(one ? 2 : 1, v)) { con.reply("err %s [axis] <whole number>", what); return true; }
   for (auto &a : axes) {
     if (one && one != &a) continue;
     Cfg::Ax &c = *a.c;
@@ -976,9 +1032,19 @@ void command(bool fromQueue) {
   if (con.is(0, "ping")) { wdTripped = false; con.reply("pong"); return; }
   if (con.is(0, "json")) { printJson(); return; }
   if (!fromQueue && !con.is(0, "log")) BlackBox::add("> %s %s %s", con.word(0), con.word(1), con.word(2));
-  if (con.is(0, "stream")) { streamMs = con.argInt(1); con.reply("ok stream %lu", (unsigned long)streamMs); return; }
-  if (con.is(0, "wd")) { wdMs = con.argInt(1); wdTripped = false; con.reply("ok wd %lu", (unsigned long)wdMs); return; }
-  if (con.is(0, "echo")) { con.setEcho(con.argInt(1) != 0); con.reply("ok echo %d", con.echo() ? 1 : 0); return; }
+  long n;
+  if (con.is(0, "stream")) {
+    if (!needInt(1, n, "stream <ms> (0 = off)")) return;
+    streamMs = max(0L, n); con.reply("ok stream %lu", (unsigned long)streamMs); return;
+  }
+  if (con.is(0, "wd")) {
+    if (!needInt(1, n, "wd <ms> (0 = off)")) return;
+    wdMs = max(0L, n); wdTripped = false; con.reply("ok wd %lu", (unsigned long)wdMs); return;
+  }
+  if (con.is(0, "echo")) {
+    if (!needInt(1, n, "echo 0|1")) return;
+    con.setEcho(n != 0); con.reply("ok echo %d", con.echo() ? 1 : 0); return;
+  }
   if (con.is(0, "help") || con.is(0, "?")) { help(); return; }
   if (con.is(0, "status")) { for (auto &a : axes) printStatus(a); return; }
   if (con.is(0, "mem")) { printMem(); return; }
@@ -992,8 +1058,8 @@ void command(bool fromQueue) {
   if (con.is(0, "servo")) {
     if (con.is(1, "off")) { lift.off(); con.reply("ok servo off"); return; }
     // 0..180 = degrees (0 deg = 500 us, 180 deg = 2500 us, as bench/servo_test), 500..2500 = pulse in us (laptop programs)
-    float v = con.words() < 2 ? -1.0f : con.argFloat(1);
-    if (con.words() < 2 || v < 0.0f || (v > 180.0f && v < 500.0f) || v > 2500.0f) {
+    float v;
+    if (!con.num(1, v) || v < 0.0f || (v > 180.0f && v < 500.0f) || v > 2500.0f) {
       con.reply("err servo <deg 0..180> | <us 500..2500> | servo off"); return;
     }
     float req = v <= 180.0f ? 500.0f + v * (2000.0f / 180.0f) : v;
@@ -1007,8 +1073,8 @@ void command(bool fromQueue) {
     con.reply("ok mag %s", con.word(1)); return;
   }
   if (con.is(0, "led")) {
-    if (!con.is(1, "red") || con.words() < 3) { con.reply("err led red 0|1"); return; }
-    ledRed = con.argInt(2) != 0;
+    if (!con.is(1, "red") || !con.inum(2, n)) { con.reply("err led red 0|1"); return; }
+    ledRed = n != 0;
     digitalWrite(PIN_LED_RED, ledRed ? HIGH : LOW);
     con.reply("ok led red %d", ledRed ? 1 : 0); return;
   }
@@ -1016,17 +1082,23 @@ void command(bool fromQueue) {
   // moves in mm / degrees, homing
   if (con.is(0, "home")) { homeCmd(); return; }
   if (con.is(0, "wrist")) {
-    if (con.words() < 2) { con.reply("err wrist <deg>"); return; }
-    if (wristTo(con.argFloat(1))) con.reply("ok wrist %s", con.word(1));
+    float d;
+    if (!needNum(1, d, "wrist <deg>")) return;
+    if (wristTo(d)) con.reply("ok wrist %s", con.word(1));
     return;
   }
   if (con.is(0, "linemm")) {
-    if (con.words() < 3) { con.reply("err linemm <x mm> <y mm>"); return; }
-    int32_t x = toSteps(AX, con.argFloat(1)), y = toSteps(AY, con.argFloat(2));
+    float xm, ym;
+    if (!con.num(1, xm) || !con.num(2, ym)) { con.reply("err linemm <x mm> <y mm>"); return; }
+    int32_t x = toSteps(AX, xm), y = toSteps(AY, ym);
     if (!limitOk(AX, x) || !limitOk(AY, y)) return;
     con.reply(lineTo(x, y) ? "ok linemm" : "err linemm"); return;
   }
-  if (con.is(0, "idle")) { cfg.idleS = con.argInt(1); con.reply("ok idle %lu", (unsigned long)cfg.idleS); return; }
+  if (con.is(0, "idle")) {
+    if (con.words() < 2) { con.reply("ok idle %lu (idle <s> to change, 0 = never)", (unsigned long)cfg.idleS); return; }
+    if (!needInt(1, n, "idle <s> (0 = never)")) return;
+    cfg.idleS = max(0L, n); con.reply("ok idle %lu", (unsigned long)cfg.idleS); return;
+  }
   if (con.is(0, "speed") || con.is(0, "accel") || con.is(0, "jerk") || con.is(0, "crash")) {
     if (con.is(0, "crash") && con.words() == 1) {
       for (auto &a : axes) Serial.printf("  [%s] stop below %u%% of normal load (normal now %u), crashes so far %lu\r\n",
@@ -1037,12 +1109,16 @@ void command(bool fromQueue) {
   }
   if (con.is(0, "heat")) {
     if (con.is(1, "limits")) {
-      cfg.warnC = constrain(con.argInt(2), 40L, 120L); cfg.limitC = constrain(con.argInt(3), cfg.warnC + 5L, 130L);
+      long w, l;
+      if (!con.inum(2, w) || !con.inum(3, l)) { con.reply("err heat limits <warn C> <off C>"); return; }
+      cfg.warnC = constrain(w, 40L, 120L); cfg.limitC = constrain(l, cfg.warnC + 5L, 130L);
       con.reply("ok heat limits warn %u off %u", cfg.warnC, cfg.limitC); return;
     }
     Axis *a = findAxis(con.word(1));
-    if (a && con.words() >= 4) {
-      a->c->ratedmA = constrain(con.argInt(2), 100L, 3000L); a->c->tau = constrain(con.argInt(3), 30L, 7200L);
+    long r, t;
+    if (a && con.words() >= 3 && (!con.inum(2, r) || !con.inum(3, t))) { con.reply("err heat <axis> <rated mA> <tau s>"); return; }
+    if (a && con.words() >= 3) {
+      a->c->ratedmA = constrain(r, 100L, 3000L); a->c->tau = constrain(t, 30L, 7200L);
       applyAxis(*a);
     }
     for (auto &x : axes)
@@ -1101,23 +1177,32 @@ void command(bool fromQueue) {
     con.reply(abortReq ? "err test stopped" : "ok test"); abortReq = false; return;
   }
   if (con.is(0, "all")) {
-    long s = lroundf(con.argFloat(1) * STEPS_PER_REV);
+    float turns;
+    if (!needNum(1, turns, "all <turns>")) return;
+    long s = lroundf(turns * STEPS_PER_REV);
     for (auto &a : axes) if (!limitOk(a, a.mot.target() + s)) return;
     for (auto &a : axes) if (prepMove(a)) a.mot.move(s);
     con.reply("ok all"); return;
   }
   if (con.is(0, "line")) {
-    if (con.words() < 3) { con.reply("err line <x steps> <y steps>"); return; }
-    if (!limitOk(AX, con.argInt(1)) || !limitOk(AY, con.argInt(2))) return;
-    con.reply(lineTo(con.argInt(1), con.argInt(2)) ? "ok line" : "err line"); return;
+    long xs, ys;
+    if (!con.inum(1, xs) || !con.inum(2, ys)) { con.reply("err line <x steps> <y steps>"); return; }
+    if (!limitOk(AX, xs) || !limitOk(AY, ys)) return;
+    con.reply(lineTo(xs, ys) ? "ok line" : "err line"); return;
   }
 
   Axis *a = findAxis(con.word(1));
   if (!a) { con.reply("err unknown command or axis - type help"); return; }
   if (con.is(0, "m") || con.is(0, "r") || con.is(0, "g") || con.is(0, "gomm")) {
-    int32_t t = con.is(0, "m") ? a->mot.target() + con.argInt(2)
-              : con.is(0, "r") ? a->mot.target() + lroundf(con.argFloat(2) * STEPS_PER_REV)
-              : con.is(0, "g") ? con.argInt(2) : toSteps(*a, con.argFloat(2));
+    float v;
+    bool steps = con.is(0, "m") || con.is(0, "g");
+    if (!con.num(2, v) || (steps && v != floorf(v))) {
+      con.reply("err %s <axis> <%s>", con.word(0), con.is(0, "m") || con.is(0, "g") ? "whole steps" : con.is(0, "r") ? "turns" : "mm / deg");
+      return;
+    }
+    int32_t t = con.is(0, "m") ? a->mot.target() + (int32_t)v
+              : con.is(0, "r") ? a->mot.target() + lroundf(v * STEPS_PER_REV)
+              : con.is(0, "g") ? (int32_t)v : toSteps(*a, v);
     if (!limitOk(*a, t) || !prepMove(*a)) return;
     a->mot.moveTo(t);
     con.reply("ok %s %s", con.word(0), a->name); return;
@@ -1134,16 +1219,22 @@ void command(bool fromQueue) {
   if (con.is(0, "tune")) {
     if (anyMoving()) { con.reply("err stop the motors first"); return; }
     busy = "tune"; abortReq = false;
-    tune(*a, con.words() > 2 ? constrain(con.argInt(2), 400L, 100000L) : STEPS_PER_REV);
+    long st = STEPS_PER_REV;
+    if (con.words() > 2 && !con.inum(2, st)) { busy = nullptr; con.reply("err tune <axis> [steps]"); return; }
+    tune(*a, constrain(st, 400L, 100000L));
     busy = nullptr; abortReq = false; return;
   }
   if (con.is(0, "cur"))  {
-    uint16_t mA = constrain(con.argInt(2), 100L, (long)a->c->ratedmA);
+    if (con.words() < 3) { con.reply("ok cur %s %u (cur <axis> <mA> to change)", a->name, a->c->mA); return; }
+    if (!needInt(2, n, "cur <axis> <mA>")) return;
+    uint16_t mA = constrain(n, 100L, (long)a->c->ratedmA);
     a->c->mA = mA; applyAxis(*a);
-    con.reply("ok cur %s %u%s", a->name, mA, con.argInt(2) > a->c->ratedmA ? " (limited to the motor's rating)" : ""); return;
+    con.reply("ok cur %s %u%s", a->name, mA, n > a->c->ratedmA ? " (limited to the motor's rating)" : ""); return;
   }
   if (con.is(0, "hold")) {
-    a->c->hold = constrain(con.argInt(2), 0L, 100L); applyAxis(*a);
+    if (con.words() < 3) { con.reply("ok hold %s %u (hold <axis> <%%> to change)", a->name, a->c->hold); return; }
+    if (!needInt(2, n, "hold <axis> <%>")) return;
+    a->c->hold = constrain(n, 0L, 100L); applyAxis(*a);
     con.reply("ok hold %s %u", a->name, a->c->hold); return;
   }
   if (con.is(0, "on"))   {
@@ -1153,13 +1244,17 @@ void command(bool fromQueue) {
   if (con.is(0, "off"))  { a->mot.halt(); a->drv.enable(false); a->sleeping = false; loseAxis(*a); con.reply("ok off %s", a->name); return; }
   if (con.is(0, "dir"))  {
     if (a->mot.running()) { con.reply("err %s is moving - stop it first", a->name); return; }
-    a->c->inv = !a->c->inv; applyAxis(*a); con.reply("ok dir %s %d", a->name, a->c->inv); return;
+    a->c->inv = !a->c->inv; applyAxis(*a);
+    if (a->homed) loseAxis(*a);              // + now points the other way: the soft limits would guard the wrong side
+    con.reply("ok dir %s %d", a->name, a->c->inv); return;
   }
   if (con.is(0, "pulse")) {
     if (a->mot.running()) { con.reply("err motor moving"); return; }
-    long us = con.words() > 3 ? constrain(con.argInt(3), 100L, 100000L) : 1000L;   // 1000 us = 1000 steps/s
-    pulses(*a, con.argInt(2), us);
-    con.reply("ok pulse %s %ld", a->name, con.argInt(2)); return;
+    long cnt, us = 1000;                     // 1000 us = 1000 steps/s
+    if (!con.inum(2, cnt) || (con.words() > 3 && !con.inum(3, us))) { con.reply("err pulse <axis> <steps> [us]"); return; }
+    us = constrain(us, 100L, 100000L);
+    pulses(*a, cnt, us);
+    con.reply("ok pulse %s %ld", a->name, cnt); return;
   }
   if (con.is(0, "pins")) {
     if (a->mot.running()) { con.reply("err motor moving"); return; }
@@ -1200,6 +1295,7 @@ void setup() {
   }
   BlackBox::add("boot: %s", resetReason());
   pinMode(PIN_STOP_SENSE, INPUT);
+  stopSense.reset(digitalRead(PIN_STOP_SENSE));   // off at power-on (USB bench, stop pressed): no event for it
   pinMode(PIN_X_HOME, INPUT_PULLUP); pinMode(PIN_Y_HOME, INPUT_PULLUP);   // 38 / 48: inputs ONLY (board RGB LED)
   pinMode(PIN_START, INPUT_PULLUP);
   startBtn.reset(digitalRead(PIN_START));     // held at power-on: no "start" until it is let go and pressed again

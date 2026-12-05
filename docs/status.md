@@ -181,7 +181,10 @@ The whole device is modelled in FreeCAD (Python scripts), checked and exported:
    with the sheet at the ETZ limits. Fixed without a longer rail: X belt clamp moved 13 mm to -x (PXB max 452, X block
    4 mm from the rail end) and the machine placed 13 mm further from the field. `machine.worst_reach_shortfall()` = 0.
    Only about 1 mm spare at each end: measure the real travel at bring-up (bringup.md 10).
-   Also: firmware default speed 3200 steps/s = 40 mm/s is below the ETZ minimum 100 mm/s (run.py sets 8000 per run).
+   Also: firmware default speed was 3200 steps/s = 40 mm/s, below the ETZ minimum 100 mm/s (run.py sets its own per
+   run); since 5 Dec the X / Y defaults are the measured 8200 steps/s (102 mm/s), accel 40000, jerk 20.
+   Firmware 5 Dec (compiled + twin only): stop button handled (positions not trusted), checked driver writes, strict
+   numbers, reason event before `q stopped` (see `firmware/README.md`, protection table).
 11. **Open (9 Nov): AI-use rule.** The regional requirements (7.2.6, 8.2.5, 8.4.4) ban AI-generated code and check the
    submitted files (photos, STEP, all programs) for AI use: 0 points if found. The code here was written with Claude.
    Egor decides how to handle it (his own code for the submitted programs; see docs/etz_rules_summary.md). Files due ~18 Jan.
